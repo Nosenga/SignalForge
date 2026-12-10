@@ -1,0 +1,402 @@
+"""Signal engine: fetch candles -> run strategy -> store new signals.
+
+Runs automatically shortly after each candle closes (see main.py), and on
+demand from POST /api/scan. Free-tier friendly: one API call per symbol per
+closed candle per timeframe (3 symbols x (24 H1 + 96 M15) = 360 calls/day of
+800), with an in-memory cache so "Scan now" and the backfill view don't burn
+credits.
+"""
+import json
+import logging
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Dict, List, Optional, Tuple
+
+from sqlalchemy.orm import Session
+
+from config import settings
+from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
+from models import Signal, Strategy
+from strategies import ema_trend, smc
+
+log = logging.getLogger("signal_engine")
+
+DISCLAIMER = (
+    "Signals are generated automatically from technical indicators and are NOT guaranteed. "
+    "Past performance does not predict future results. Check each trade yourself, use a demo "
+    "account first, and only risk money you can afford to lose."
+)
+BACKFILL_NOTE = (
+    "Historical signals: what the strategy WOULD have signalled on past candles. They were never "
+    "live trades. Win/loss assumes entry at the candle close and ignores spread, slippage and "
+    "news gaps, so real results would be worse."
+)
+
+# Don't refetch a symbol more often than this when no new candle is available yet...
+MIN_REFETCH = timedelta(minutes=5)
+# ...or than this when the market looks closed (weekend), to save API credits.
+MIN_REFETCH_CLOSED = timedelta(minutes=60)
+# Bars skipped at the start of the history so EMA200 has settled before backfill signals.
+BACKFILL_WARMUP = 400
+
+
+def _parse_intervals() -> List[str]:
+    raw = settings.signal_intervals or settings.signal_interval or "1h"
+    out = []
+    for s in raw.split(","):
+        s = s.strip()
+        if not s:
+            continue
+        if s not in INTERVALS:
+            raise ValueError(f"Unsupported interval {s}; use one of {', '.join(INTERVALS)}")
+        out.append(s)
+    # Scan the longest timeframe first, so its candles are cached for the trend filter.
+    return sorted(out, key=interval_seconds, reverse=True)
+
+
+class SignalEngine:
+    def __init__(self):
+        self.intervals = _parse_intervals()
+        self.symbols = [s.strip().upper() for s in settings.signal_symbols.split(",") if s.strip()]
+        for s in self.symbols:
+            if s not in SYMBOLS:
+                raise ValueError(f"Unknown symbol {s}; add it to market_data/base.py SYMBOLS")
+        ema_trend.SL_ATR_MULT = settings.sl_atr_mult
+        ema_trend.RR = settings.risk_reward
+        self.active = {s.strip() for s in settings.active_strategies.split(",") if s.strip()}
+        self.htf = settings.htf_interval if settings.htf_filter else None
+        if self.htf and self.htf not in INTERVALS:
+            raise ValueError(f"Unsupported HTF_INTERVAL {self.htf}")
+        self.primary = build_provider(settings.data_provider)
+        self.fallback = build_provider(settings.fallback_provider)
+        self._cache: Dict[Tuple[str, str], dict] = {}   # (symbol, interval) -> {provider, candles, fetched_at}
+        self._lock = threading.Lock()
+        self.last_results: Dict[str, dict] = {}
+        self.last_scan_at: Optional[datetime] = None
+        self.next_scan_at: Optional[datetime] = None
+
+    # ---------------------------------------------------------------- timing
+    @staticmethod
+    def _step(interval: str) -> timedelta:
+        return timedelta(seconds=interval_seconds(interval))
+
+    def next_bar_close(self, now: Optional[datetime] = None, interval: Optional[str] = None) -> datetime:
+        """Next candle close of `interval` (default: the shortest configured timeframe)."""
+        now = now or datetime.now(timezone.utc)
+        interval = interval or min(self.intervals, key=interval_seconds)
+        secs = interval_seconds(interval)
+        return datetime.fromtimestamp((now.timestamp() // secs + 1) * secs, tz=timezone.utc)
+
+    def _expected_last_bar_open(self, now: datetime, interval: str) -> datetime:
+        return self.next_bar_close(now, interval) - 2 * self._step(interval)
+
+    # ------------------------------------------------------------------ data
+    def _providers(self):
+        return [p for p in (self.primary, self.fallback) if p is not None]
+
+    def is_configured(self) -> bool:
+        return any(p.is_configured() for p in self._providers())
+
+    def _get_candles(self, symbol: str, interval: str, now: datetime):
+        cached = self._cache.get((symbol, interval))
+        if cached:
+            last = cached["candles"][-1].time
+            have_latest = last >= self._expected_last_bar_open(now, interval)
+            market_closed = now - last > 3 * self._step(interval)
+            wait = MIN_REFETCH_CLOSED if market_closed else MIN_REFETCH
+            if have_latest or now - cached["fetched_at"] < wait:
+                return cached["provider"], cached["candles"], True
+
+        errors = []
+        for p in self._providers():
+            try:
+                raw = p.get_candles(symbol, interval, ema_trend.FETCH_BARS)
+                candles = closed_candles(raw, interval, now)
+                if settings.skip_weekend_bars:
+                    candles = drop_weekend(candles)
+                self._cache[(symbol, interval)] = {"provider": p.name, "candles": candles, "fetched_at": now}
+                return p.name, candles, False
+            except ProviderError as e:
+                log.warning("%s %s %s failed: %s", p.name, symbol, interval, e)
+                errors.append(f"{p.name}: {e}")
+        raise ProviderError(" | ".join(errors) or "No data provider configured")
+
+    def is_active(self, name: str) -> bool:
+        return not self.active or name in self.active
+
+    def _htf_trend(self, symbol: str, interval: str, now: datetime):
+        """Return f(time) -> higher-TF trend, or None if no filter applies to this timeframe.
+
+        Raises ProviderError if the filter applies but higher-TF data is unavailable."""
+        if not self.htf or interval_seconds(interval) >= interval_seconds(self.htf):
+            return None
+        _, htf_candles, _ = self._get_candles(symbol, self.htf, now)
+        return ema_trend.trend_lookup(htf_candles, interval_seconds(self.htf))
+
+    def _htf_ok(self, trend_at, ev, bar_close: datetime) -> bool:
+        if trend_at is None:
+            return True
+        return trend_at(bar_close) == ("up" if ev.side == "BUY" else "down")
+
+    # ------------------------------------------------------------------ scan
+    def scan(self, db: Session) -> List[dict]:
+        with self._lock:
+            now = datetime.now(timezone.utc)
+            results = [
+                self._scan_symbol(db, symbol, interval, now)
+                for interval in self.intervals
+                for symbol in self.symbols
+            ]
+            self.last_scan_at = now
+            self.last_results = {f"{r['symbol']}|{r['interval']}": r for r in results}
+            return results
+
+    def _get_strategy(self, db: Session, name: str) -> Strategy:
+        s = db.query(Strategy).filter(Strategy.name == name).first()
+        if not s:
+            s = Strategy(name=name, is_active=True)
+            db.add(s)
+            db.commit()
+            db.refresh(s)
+        return s
+
+    def _scan_symbol(self, db: Session, symbol: str, interval: str, now: datetime) -> dict:
+        step = self._step(interval)
+        result = {
+            "symbol": symbol,
+            "interval": interval,
+            "timeframe": ema_trend.TF_NAMES.get(interval, interval),
+            "scanned_at": now.isoformat(),
+        }
+        digits = SYMBOLS[symbol]["digits"]
+        try:
+            provider, candles, from_cache = self._get_candles(symbol, interval, now)
+            if len(candles) < ema_trend.MIN_BARS:
+                raise ValueError(f"Need at least {ema_trend.MIN_BARS} closed candles, got {len(candles)}")
+            ind = ema_trend.compute(candles)
+            last = len(candles) - 1
+            ev = ema_trend.evaluate_at(candles, digits, last, ind)
+            smc_sigs, smc_state = smc.scan(candles, ind, digits, start=max(0, last - 200))
+            trend_at = self._htf_trend(symbol, interval, now)
+        except (ProviderError, ValueError) as e:
+            result.update(status="error", error=str(e))
+            return result
+
+        bar_close = ev.bar_time + step
+        stale = now - bar_close > 2 * step
+        result.update(
+            provider=provider,
+            from_cache=from_cache,
+            bar_close=bar_close.isoformat(),
+            trend=ev.trend,
+            indicators=ev.indicators,
+            reason=ev.reason,
+            smc_state=smc_state,
+            status="signal" if ev.side else "no_signal",
+        )
+        if stale:
+            result["note"] = "Latest candle is old (market closed?), so no new signal is created."
+        if trend_at is not None:
+            result["htf_trend"] = trend_at(bar_close)
+        htf_name = ema_trend.TF_NAMES.get(self.htf, self.htf)
+        skipped = []
+        if ev.side and not self._htf_ok(trend_at, ev, bar_close):
+            skipped.append(f"EMA {ev.side} skipped: {htf_name} trend is not {'up' if ev.side == 'BUY' else 'down'}")
+            ev.side = None
+            result["status"] = "no_signal"
+        if last in smc_sigs and not self._htf_ok(trend_at, smc_sigs[last], bar_close):
+            skipped.append(f"SMC {smc_sigs[last].side} skipped: {htf_name} trend disagrees")
+            smc_sigs.pop(last)
+        if skipped:
+            result["note"] = "; ".join(skipped + ([result["note"]] if result.get("note") else []))
+
+        # SMC signal on the last closed candle (stored as its own strategy)
+        smc_ev = smc_sigs.get(last)
+        if smc_ev:
+            smc_name = smc.strategy_name(interval)
+            result["smc"] = {"side": smc_ev.side, "strategy": smc_name, "entry": smc_ev.entry,
+                             "sl": smc_ev.sl, "tp": smc_ev.tp, "reason": smc_ev.reason}
+            if not stale:
+                result["smc"].update(self._store(db, symbol, interval, smc_ev, smc_name, provider, step))
+                result["status"] = "signal"
+
+        if not ev.side:
+            return result
+
+        name = ema_trend.strategy_name(ev.setup, interval)
+        result.update(side=ev.side, setup=ev.setup, strategy=name, entry=ev.entry, sl=ev.sl, tp=ev.tp)
+        if stale:
+            result["status"] = "no_signal"
+            return result
+        result.update(self._store(db, symbol, interval, ev, name, provider, step))
+        return result
+
+    def _store(self, db: Session, symbol: str, interval: str, ev, name: str, provider: str, step: timedelta) -> dict:
+        """Save a signal for the candle that just closed (deduped). Returns {signal_id, new} or a note."""
+        bar_close = ev.bar_time + step
+        if not self.is_active(name):
+            return {"note": f"{name} is not in ACTIVE_STRATEGIES, so the signal was not saved."}
+        strategy = self._get_strategy(db, name)
+        if not strategy.is_active:
+            return {"note": f"{name} is disabled, so the signal was not saved."}
+
+        existing = db.query(Signal).filter(
+            Signal.strategy_id == strategy.id,
+            Signal.symbol == symbol,
+            Signal.timestamp == bar_close,
+        ).first()
+        if existing:
+            return {"signal_id": existing.id, "new": False}
+
+        sig = Signal(
+            strategy_id=strategy.id,
+            symbol=symbol,
+            side=ev.side,
+            entry_price=ev.entry,
+            sl_price=ev.sl,
+            tp_price=ev.tp,
+            entry_type="market",
+            lot_size=settings.default_lot_size,
+            status="PENDING",
+            timestamp=bar_close,
+            raw_payload=json.dumps({
+                "source": "signal_engine",
+                "provider": provider,
+                "interval": interval,
+                "setup": ev.setup,
+                "indicators": ev.indicators,
+                "reason": ev.reason,
+            }),
+        )
+        db.add(sig)
+        db.commit()
+        db.refresh(sig)
+        log.info("New %s %s signal %s %s @ %s (SL %s, TP %s)", name, ev.side, symbol, interval, ev.entry, ev.sl, ev.tp)
+        return {"signal_id": sig.id, "new": True}
+
+    # -------------------------------------------------------------- backfill
+    def backfill(self, days: Optional[int] = None) -> dict:
+        """Run the strategy over past candles (no DB writes) and score each signal by what happened next."""
+        days = max(1, min(days or settings.backfill_days, 90))
+        with self._lock:
+            now = datetime.now(timezone.utc)
+            since = now - timedelta(days=days)
+            signals, errors, coverage = [], [], {}
+            for interval in self.intervals:
+                step = self._step(interval)
+                for symbol in self.symbols:
+                    try:
+                        provider, candles, _ = self._get_candles(symbol, interval, now)
+                    except ProviderError as e:
+                        errors.append({"symbol": symbol, "interval": interval, "error": str(e)})
+                        continue
+                    digits = SYMBOLS[symbol]["digits"]
+                    warmup = min(BACKFILL_WARMUP, max(ema_trend.MIN_BARS, len(candles) // 3))
+                    if len(candles) <= warmup:
+                        errors.append({"symbol": symbol, "interval": interval, "error": "Not enough history"})
+                        continue
+                    ind = ema_trend.compute(candles)
+                    smc_sigs, _ = smc.scan(candles, ind, digits, start=warmup)
+                    try:
+                        trend_at = self._htf_trend(symbol, interval, now)
+                    except ProviderError as e:
+                        errors.append({"symbol": symbol, "interval": interval, "error": f"trend filter: {e}"})
+                        continue
+                    first = None
+                    for i in range(warmup, len(candles)):
+                        if candles[i].time + step < since:
+                            continue
+                        first = first or candles[i].time
+                        found = []
+                        ev = ema_trend.evaluate_at(candles, digits, i, ind)
+                        if ev.side:
+                            found.append((ev, ema_trend.strategy_name(ev.setup, interval)))
+                        if i in smc_sigs:
+                            found.append((smc_sigs[i], smc.strategy_name(interval)))
+                        for ev, name in found:
+                            if not self._htf_ok(trend_at, ev, candles[i].time + step):
+                                continue
+                            out = ema_trend.outcome(candles, i, ev)
+                            signals.append({
+                                "symbol": symbol,
+                                "interval": interval,
+                                "timeframe": ema_trend.TF_NAMES.get(interval, interval),
+                                "strategy": name,
+                                "active": self.is_active(name),
+                                "setup": ev.setup,
+                                "side": ev.side,
+                                "entry": ev.entry,
+                                "sl": ev.sl,
+                                "tp": ev.tp,
+                                "time": (ev.bar_time + step).isoformat(),
+                                "result": out["result"],
+                                "r": out["r"],
+                                "closed_time": (out["closed_time"] + step).isoformat() if out["closed_time"] else None,
+                                "reason": ev.reason,
+                                "provider": provider,
+                            })
+                    if first:
+                        coverage[f"{symbol}|{interval}"] = first.isoformat()
+
+        signals.sort(key=lambda s: s["time"], reverse=True)
+        return {
+            "days": days,
+            "note": BACKFILL_NOTE,
+            "disclaimer": DISCLAIMER,
+            "summary": _summarize(signals),
+            "settings": {"sl_atr_mult": ema_trend.SL_ATR_MULT, "risk_reward": ema_trend.RR,
+                         "htf_filter": self.htf, "skip_weekend_bars": settings.skip_weekend_bars},
+            "coverage_from": coverage,
+            "signals": signals,
+            "errors": errors,
+        }
+
+    # ---------------------------------------------------------------- status
+    def status(self) -> dict:
+        return {
+            "configured": self.is_configured(),
+            "primary_provider": self.primary.name if self.primary else None,
+            "fallback_provider": self.fallback.name if self.fallback else None,
+            "usage": {p.name: p.usage() for p in self._providers()},
+            "symbols": self.symbols,
+            "intervals": self.intervals,
+            "strategies": sorted(
+                [ema_trend.strategy_name(s, i) for s in ema_trend.SETUP_NAMES for i in self.intervals]
+                + [smc.strategy_name(i) for i in self.intervals]
+            ),
+            "active_strategies": sorted(self.active) or "all",
+            "htf_filter": self.htf,
+            "sl_atr_mult": ema_trend.SL_ATR_MULT,
+            "risk_reward": ema_trend.RR,
+            "auto_scan": settings.auto_scan,
+            "last_scan_at": self.last_scan_at.isoformat() if self.last_scan_at else None,
+            "next_scan_at": self.next_scan_at.isoformat() if self.next_scan_at else None,
+            "last_results": list(self.last_results.values()),
+            "disclaimer": DISCLAIMER,
+        }
+
+
+def _summarize(signals: List[dict]) -> List[dict]:
+    groups: Dict[str, dict] = {}
+    for s in signals:
+        for key in (s["strategy"], "ALL") + (("ACTIVE",) if s.get("active", True) else ()):
+            g = groups.setdefault(key, {"strategy": key, "signals": 0, "wins": 0, "losses": 0, "open": 0, "net_r": 0.0})
+            g["signals"] += 1
+            g["wins"] += s["result"] == "WIN"
+            g["losses"] += s["result"] == "LOSS"
+            g["open"] += s["result"] == "OPEN"
+            g["net_r"] += s["r"]
+    out = []
+    for g in groups.values():
+        closed = g["wins"] + g["losses"]
+        g["win_rate"] = round(100 * g["wins"] / closed, 1) if closed else None
+        g["net_r"] = round(g["net_r"], 1)
+        out.append(g)
+    for g in out:
+        g["active"] = g["strategy"] in ("ACTIVE", "ALL") or any(
+            s["strategy"] == g["strategy"] and s.get("active", True) for s in signals)
+    out.sort(key=lambda g: (g["strategy"] in ("ACTIVE", "ALL"), g["strategy"] == "ALL", g["strategy"]))
+    return out
+
+
+engine = SignalEngine()

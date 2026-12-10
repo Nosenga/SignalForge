@@ -1,0 +1,99 @@
+# Signal engine (Twelve Data, H4 + H1 + M15)
+
+## Setup
+1. Get a free key at https://twelvedata.com/register
+2. Add it to `backend/.env` (see `.env.example` for all options):
+   ```
+   TWELVEDATA_API_KEY=your_key_here
+   ```
+3. Start the server from `backend/`:
+   ```
+   .\venv\Scripts\python.exe -m uvicorn main:app --reload
+   ```
+4. Open http://127.0.0.1:8000/ for the dashboard (API docs at /docs).
+
+The server scans XAUUSD, EURUSD and USDJPY on H1 and M15 once at startup and then about
+90 seconds after every candle closes. "Scan now" on the dashboard runs it on demand (cached,
+so it doesn't waste API credits). Usage: 3 symbols x (6 H4 + 24 H1 + 96 M15) = about 378 of the
+free 800 calls/day. Each server restart costs up to 9 more.
+
+## Gold (XAU/USD) on the free plan
+If Twelve Data says XAU/USD needs a paid plan, the XAUUSD card shows that error. To use
+OANDA for it instead, create a free OANDA practice account, generate an API token, and add:
+```
+FALLBACK_PROVIDER=oanda
+OANDA_API_TOKEN=your_practice_token
+```
+To use OANDA for everything, set `DATA_PROVIDER=oanda`.
+
+## Strategy (`strategies/ema_trend.py`)
+Two setups, each on H1 and M15, saved as separate strategies you can switch on/off:
+`EMA_Trend_H1`, `EMA_Pullback_H1`, `EMA_Trend_M15`, `EMA_Pullback_M15`.
+- Cross BUY: EMA20 crosses above EMA50, close above EMA200, RSI14 > 50
+- Pullback BUY: EMA20 > EMA50 > EMA200 already, the candle dips to touch EMA20 and closes
+  back above it as a bullish candle, RSI14 > 50 (not repeated within 5 candles)
+- SELL: mirror of both
+- SL = 1.5 x ATR14 from entry, TP = 2 x SL distance. Entry = close of the signal candle.
+
+## Strategy: smart money (`strategies/smc.py`)
+`SMC_Sweep_H1` and `SMC_Sweep_M15`. Coded with fixed rules, so it won't match every SMC video:
+1. Trend: only buys above EMA200, only sells below.
+2. Swing high/low = 7-candle fractal, counted only after the 3 candles after it have closed.
+3. Liquidity sweep: a candle wicks below the latest swing low but closes back above it.
+4. Break of structure: within 20 candles, a close above the latest swing high.
+5. Fair value gap: the latest 3-candle gap in that move (candle 1 high < candle 3 low).
+6. Entry: within 15 candles, the first candle that dips into the gap and closes above its bottom.
+7. SL: 0.25 x ATR beyond the sweep low (min 1 x ATR, skipped if it would be over 4 x ATR).
+   TP: 2 x SL distance.
+Sells are the exact mirror. It is selective, so expect fewer signals than the EMA setups.
+
+## Past signals (backfill)
+"Show past signals" on the dashboard (or `GET /api/backfill?days=21`) runs the strategy over
+past candles and shows whether each signal would have hit TP or SL first, plus win rate and
+net R per setup. These are historical "would-have" signals, never saved as live signals.
+They ignore spread and slippage, and a candle that touches both SL and TP counts as a loss.
+M15 history covers about 3 weeks, H1 about 3 months (max 90 days).
+
+Signals are not guaranteed. Demo-test before trading real money.
+
+## Endpoints added
+- `POST /api/scan`: run a scan now
+- `GET /api/backfill?days=21`: historical would-have signals with win/loss
+- `GET /api/engine/status`: provider, API usage, last scan per symbol and timeframe, next scan time
+- `GET /`: dashboard
+
+## Tests
+```
+python -m unittest discover -s tests -v
+```
+
+## Backtest and current settings (Dec 10, 2026)
+Data: Twelve Data history pulled with `GET /api/research/fetch-history` (9 credits) into
+`research_data/`: H4 Feb 2024 to Dec 2026, H1 May to Dec 2026, M15 Oct 19 to Dec 10 2026.
+Results include an estimated spread (XAU 0.35, EURUSD 1.2 pips, USDJPY 1.5 pips).
+
+Bug found: Twelve Data returns weekend candles that MetaTrader doesn't have. On gold they
+are almost flat, which shrank ATR (stops far too tight) and created fake signals. Weekend
+candles are now dropped (`SKIP_WEEKEND_BARS=true`).
+
+| Setup (all 3 pairs)   | Before: n, win%, net R      | After: n, win%, net R | Live? |
+|-----------------------|-----------------------------|-----------------------|-------|
+| EMA_Trend_M15         | 188, 28%, -65               | 59, 34%, -3           | off   |
+| EMA_Pullback_M15      | 460, 30%, -122              | 198, 43%, +46         | on    |
+| SMC_Sweep_M15         | 24, 42%, +4                 | 16, 44%, +4           | on    |
+| EMA_Trend_H1          | 173, 31%, -24               | 78, 39%, +10          | on    |
+| EMA_Pullback_H1       | 458, 27%, -129              | 231, 34%, -5          | off   |
+| SMC_Sweep_H1          | 22, 32%, -2                 | 13, 31%, -2           | off   |
+| EMA_Trend_H4          | (new)                       | 149, 38%, +17         | on    |
+| EMA_Pullback_H4       | (new)                       | 381, 39%, +61         | on    |
+| SMC_Sweep_H4          | (new)                       | 26, 38%, +4           | on    |
+
+"After" = weekend candles dropped, SL 2.5 x ATR (was 1.5), RR 2, and M15/H1 signals only
+when the H4 trend agrees (H4 close and EMA50 on the same side of EMA200).
+Wider stops and the H4 filter were picked on the first 60% of each data set and still
+helped on the last 40%. A London/NY session filter did not help consistently, so it's not used.
+
+Caveats: deciding which setups are live used all the data, so expect live results to be
+worse than the table. M15 and SMC have small samples (7 weeks; 16 to 26 trades). Even
+the live set had losing months (e.g. Mar, Apr and Jul 2026). Treat this as a starting
+point and keep checking the backfill.

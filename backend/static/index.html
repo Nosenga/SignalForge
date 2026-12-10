@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0c">
+<title>SignalForge · TradeForge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/tradeforge-theme.css">
+<link rel="stylesheet" href="/static/cryptoforge-candles.css">
+<style>
+  /* SignalForge-specific layout on top of the TradeForge theme */
+  .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+  .subtitle { color:var(--text-2); font-size:.875rem; }
+  .logo-mark { display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:10px; }
+  .logo-sub { font-size:.75rem; font-weight:500; color:var(--text-3); letter-spacing:0; margin-left:.25rem; }
+  .nav-right { display:flex; align-items:center; gap:1rem; }
+  .live { display:flex; align-items:center; gap:.5rem; font-size:.75rem; color:var(--text-2); }
+  .section { margin-top:1.5rem; }
+  .section-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .section-title svg { color:var(--blue); }
+  .controls { display:flex; gap:.5rem; align-items:center; }
+  .controls .input { width:auto; min-width:11rem; }
+  .market-grid { display:grid; gap:1rem; grid-template-columns:1fr; }
+  @media (min-width:640px) { .market-grid { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1024px) { .market-grid { grid-template-columns:repeat(3,1fr); } }
+  .mcard { padding:1.25rem; display:flex; flex-direction:column; gap:.75rem; }
+  .mcard-head { display:flex; justify-content:space-between; align-items:center; }
+  .sym { font-family:var(--font-mono); font-weight:700; font-size:1.05rem; }
+  .tf { color:var(--text-3); font-size:.75rem; font-weight:600; margin-left:.35rem; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:.25rem 1rem; font-size:.8125rem; }
+  .kv span:nth-child(odd) { color:var(--text-3); }
+  .kv span:nth-child(even) { font-family:var(--font-mono); text-align:right; }
+  .sig-line { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-family:var(--font-mono); font-size:.8125rem; padding:.6rem .75rem; }
+  .notes { display:flex; flex-direction:column; gap:.2rem; color:var(--text-3); font-size:.75rem; }
+  .empty { color:var(--text-3); text-align:center; padding:1.5rem; }
+  .err { color:var(--red); font-size:.8125rem; }
+  .hist { margin-bottom:1rem; font-size:.8125rem; color:var(--text-2); border-style:dashed; }
+  .foot-note { color:var(--text-3); font-size:.75rem; margin:.75rem 0 0; }
+  .table td.mono, .table td .mono { font-family:var(--font-mono); }
+  .row-strong td { font-weight:700; background:rgba(59,130,246,.04); }
+  .badge, .table td, .table th { white-space:nowrap; }
+  .off { color:var(--text-3); font-size:.7rem; font-weight:500; margin-left:.35rem; }
+  .risk-box { margin-bottom:1.5rem; border-color:rgba(251,191,36,.3); background:rgba(251,191,36,.06); color:var(--text-2); font-size:.8125rem; }
+  .risk-box svg { color:var(--yellow); flex:none; margin-top:1px; }
+  .footer-inner { max-width:80rem; margin:0 auto; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<canvas id="bg2" aria-hidden="true"></canvas>
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="mk" aria-hidden="true"></canvas>
+<div class="toast-stack" id="toasts"></div>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <div class="logo">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="4" x2="6" y2="20"/><rect x="4" y="8" width="4" height="7" rx="1" fill="#fff"/>
+          <line x1="12" y1="3" x2="12" y2="18"/><rect x="10" y="6" width="4" height="8" rx="1" fill="#fff"/>
+          <line x1="18" y1="6" x2="18" y2="21"/><rect x="16" y="10" width="4" height="7" rx="1" fill="#fff"/>
+        </svg>
+      </div>
+      <span>Signal<span class="gradient-text">Forge</span></span>
+      <span class="logo-sub">by TradeForge</span>
+    </div>
+    <div class="nav-right">
+      <button class="bgt" type="button" aria-label="Toggle decorative background" title="Toggle background candles">&#9681;</button>
+      <span class="live"><span class="status-dot status-dot-yellow" id="liveDot"></span><span id="liveText">Connecting…</span></span>
+      <button class="btn btn-primary" id="scanBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        Scan now
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <div class="header-row">
+    <div>
+      <h1 class="page-title">Signal <span class="gradient-text">Dashboard</span></h1>
+      <div class="subtitle" id="engineMeta">Loading…</div>
+    </div>
+  </div>
+
+  <div class="risk-box">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span id="disclaimer">Signals are generated automatically from technical indicators and are NOT guaranteed.
+    Check each trade yourself, use a demo account first, and only risk money you can afford to lose.</span>
+  </div>
+
+  <!-- Stat tiles -->
+  <div class="bento-grid">
+    <div class="glass glass-hover bento"><span class="stat-label">Open signals</span><span class="stat-value" id="statOpen">–</span></div>
+    <div class="glass glass-hover bento"><span class="stat-label">Live setups</span><span class="stat-value" id="statSetups">–</span></div>
+    <div class="glass glass-hover bento"><span class="stat-label">API calls today</span><span class="stat-value" id="statCalls">–</span></div>
+    <div class="glass glass-hover bento"><span class="stat-label">Next scan</span><span class="stat-value" id="statNext">–</span></div>
+  </div>
+
+  <!-- Market overview -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Market overview
+      </h2>
+    </div>
+    <div class="market-grid" id="cards"></div>
+  </section>
+
+  <!-- Signals -->
+  <section class="section glass">
+    <div class="section-head">
+      <h2 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Signals
+      </h2>
+      <div class="controls">
+        <select class="input" id="statusFilter">
+          <option value="">All</option>
+          <option value="PENDING" selected>Open (pending)</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr>
+          <th>Time</th><th>Symbol</th><th>Side</th><th class="num">Entry</th><th class="num">Stop loss</th><th class="num">Take profit</th>
+          <th class="num">Lot</th><th>Strategy</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody id="signals"></tbody>
+      </table>
+    </div>
+    <p class="foot-note">Times are shown in your computer's time zone. Entry is the close of the signal candle; enter at market and check the spread.</p>
+  </section>
+
+  <!-- Backfill -->
+  <section class="section glass">
+    <div class="section-head">
+      <h2 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+        Past signals (backfill)
+      </h2>
+      <div class="controls">
+        <select class="input" id="bfDays">
+          <option value="7">Past week</option><option value="14">Past 2 weeks</option>
+          <option value="21" selected>Past 3 weeks</option><option value="90">Past 3 months (H1/H4)</option>
+        </select>
+        <button class="btn btn-ghost" id="bfBtn">Show past signals</button>
+      </div>
+    </div>
+    <div id="backfill"><div class="tile hist">Shows what the strategy would have signalled on past candles, and whether each would have hit TP or SL first. Historical only, never live trades.</div></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Signal<span class="gradient-text">Forge</span> · part of TradeForge · signals for manual entry in MetaTrader</span>
+    <span class="mono">XAUUSD · EURUSD · USDJPY</span>
+  </div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtTime = (s) => s ? new Date(s.endsWith('Z') || s.includes('+') ? s : s + 'Z')
+  .toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '–';
+const fmtClock = (s) => s ? new Date(s).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '–';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TF = {'1h':'H1','15min':'M15','30min':'M30','4h':'H4'};
+const sideBadge = (side) => side === 'BUY' ? '<span class="badge badge-green">▲ BUY</span>'
+  : side === 'SELL' ? '<span class="badge badge-red">▼ SELL</span>' : '<span class="badge badge-yellow">● ' + esc(side || 'HOLD') + '</span>';
+const trendBadge = (t) => t === 'up' ? '<span class="badge badge-green">▲ Uptrend</span>'
+  : t === 'down' ? '<span class="badge badge-red">▼ Downtrend</span>' : '<span class="badge badge-yellow">● Flat</span>';
+const resultBadge = (r) => r === 'WIN' ? '<span class="badge badge-green">WIN</span>'
+  : r === 'LOSS' ? '<span class="badge badge-red">LOSS</span>' : '<span class="badge badge-blue">OPEN</span>';
+
+function toast(msg, kind = 'info') {
+  const icons = {success:'✓', error:'✕', info:'i', warning:'!'};
+  const el = document.createElement('div');
+  el.className = `toast toast-${kind}`;
+  el.innerHTML = `<span class="toast-icon">${icons[kind]}</span><span>${esc(msg)}</span>`;
+  $('toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 260); }, kind === 'error' ? 6000 : 3500);
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+function skeletonCards(n) {
+  return Array.from({length:n}, () => `<div class="glass mcard"><div class="skeleton" style="height:20px;width:60%"></div>
+    <div class="skeleton" style="height:90px"></div><div class="skeleton" style="height:14px;width:80%"></div></div>`).join('');
+}
+
+function renderCards(results) {
+  if (!results.length) { $('cards').innerHTML = '<div class="glass empty" style="grid-column:1/-1">No scan yet. Add your API key and press “Scan now”.</div>'; return; }
+  $('cards').innerHTML = results.map(r => {
+    const i = r.indicators || {};
+    const sig = r.side ? `<div class="tile sig-line">${sideBadge(r.side)} <span class="text-3">${esc(r.setup)}</span> ${r.entry} · SL ${r.sl} · TP ${r.tp}</div>` : '';
+    const smcSig = r.smc ? `<div class="tile sig-line">${sideBadge(r.smc.side)} <span class="text-3">smc</span> ${r.smc.entry} · SL ${r.smc.sl} · TP ${r.smc.tp}</div>` : '';
+    return `<div class="glass glass-hover mcard content-fade-in">
+      <div class="mcard-head"><span><span class="sym">${esc(r.symbol)}</span><span class="tf">${esc(r.timeframe || r.interval)}</span></span>
+        ${r.error ? '<span class="badge badge-red">Error</span>' : trendBadge(r.trend)}</div>
+      ${r.error ? `<div class="err">${esc(r.error)}</div>` : `
+      <div class="kv">
+        <span>Close</span><span>${i.close}</span>
+        <span>EMA 20 / 50</span><span>${i.ema20} / ${i.ema50}</span>
+        <span>EMA 200</span><span>${i.ema200}</span>
+        <span>RSI 14</span><span>${i.rsi14}</span>
+        <span>ATR 14</span><span>${i.atr14}</span>
+      </div>
+      ${sig}${smcSig}
+      <div class="notes">
+        <span>EMA: ${esc(r.reason)}</span>
+        <span>SMC: ${esc(r.smc_state || '–')}</span>
+        ${r.htf_trend ? `<span>H4 trend: <span class="${r.htf_trend === 'up' ? 'text-green' : r.htf_trend === 'down' ? 'text-red' : 'text-yellow'}">${esc(r.htf_trend)}</span> (M15/H1 trades only with it)</span>` : ''}
+        ${r.note ? `<span class="text-yellow">${esc(r.note)}</span>` : ''}
+        <span>Candle closed ${fmtTime(r.bar_close)} · ${esc(r.provider)}</span>
+      </div>`}
+    </div>`;
+  }).join('');
+}
+
+async function loadStatus() {
+  try {
+    const s = await api('/api/engine/status');
+    $('disclaimer').textContent = s.disclaimer;
+    const td = s.usage.twelvedata || Object.values(s.usage)[0] || {};
+    $('statCalls').innerHTML = td.calls_today !== undefined ? `${td.calls_today}<span class="text-3" style="font-size:1rem"> / ${td.per_day_limit}</span>` : '–';
+    $('statNext').textContent = fmtClock(s.next_scan_at);
+    $('statSetups').textContent = Array.isArray(s.active_strategies) ? s.active_strategies.length : (s.strategies || []).length;
+    $('engineMeta').textContent = s.configured
+      ? `${s.intervals.map(i => TF[i] || i).join(' + ')} · SL ${s.sl_atr_mult}×ATR · RR 1:${s.risk_reward}${s.htf_filter ? ' · ' + (TF[s.htf_filter] || s.htf_filter) + ' trend filter' : ''} · ${s.primary_provider}${s.fallback_provider ? ' → ' + s.fallback_provider : ''}`
+      : 'No API key set: add TWELVEDATA_API_KEY to backend/.env and restart the server.';
+    $('liveDot').className = 'status-dot ' + (s.configured ? 'status-dot-green' : 'status-dot-yellow');
+    $('liveText').textContent = s.configured ? (s.last_scan_at ? 'Live · scanned ' + fmtClock(s.last_scan_at) : 'Live · first scan running') : 'No API key';
+    if (s.last_results.length || !s.configured) renderCards(s.last_results);
+  } catch (e) {
+    $('engineMeta').textContent = 'Backend not reachable: ' + e.message;
+    $('liveDot').className = 'status-dot status-dot-red'; $('liveText').textContent = 'Offline';
+  }
+}
+
+async function loadSignals() {
+  const status = $('statusFilter').value;
+  try {
+    const rows = await api('/api/signals' + (status ? `?status=${status}` : ''));
+    if (status === 'PENDING') $('statOpen').textContent = rows.length;
+    else api('/api/signals?status=PENDING').then(r => $('statOpen').textContent = r.length).catch(() => {});
+    $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="content-fade-in">
+        <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)}</td><td>${sideBadge(s.side)}</td>
+        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp_price}</td><td class="num">${s.lot_size}</td>
+        <td>${esc(s.strategy_name)}</td>
+        <td>${s.status === 'PENDING' ? '<span class="badge badge-blue">PENDING</span>' : '<span class="badge badge-yellow">' + esc(s.status) + '</span>'}</td>
+        <td>${s.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="10" class="empty">No signals yet. Setups only fire when all their rules line up, so quiet periods are normal.</td></tr>';
+  } catch (e) { toast('Could not load signals: ' + e.message, 'error'); }
+}
+
+async function closeSignal(id) {
+  try { await api(`/api/signals/${id}/close`, {method:'POST'}); toast('Signal marked closed', 'success'); loadSignals(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+$('scanBtn').onclick = async () => {
+  const btn = $('scanBtn'), html = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="animate-spin" style="display:inline-block">⟳</span> Scanning…';
+  try {
+    const r = await api('/api/scan', {method:'POST'});
+    renderCards(r.results); await loadSignals(); await loadStatus();
+    const fresh = r.results.filter(x => x.new || (x.smc && x.smc.new)).length;
+    const errs = r.results.filter(x => x.status === 'error').length;
+    toast(fresh ? `${fresh} new signal${fresh > 1 ? 's' : ''}` : 'Scan done, no new signals', fresh ? 'success' : 'info');
+    if (errs) toast(`${errs} symbol/timeframe scan${errs > 1 ? 's' : ''} failed, see the cards`, 'warning');
+  }
+  catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.innerHTML = html; }
+};
+$('statusFilter').onchange = loadSignals;
+
+function renderBackfill(b) {
+  const sum = b.summary.map(g => `<tr class="${['ALL','ACTIVE'].includes(g.strategy) ? 'row-strong' : ''}">
+      <td>${esc(g.strategy === 'ALL' ? 'All setups' : g.strategy === 'ACTIVE' ? 'Live setups only' : g.strategy)}${g.active ? '' : '<span class="off">(off)</span>'}</td>
+      <td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td><td class="num">${g.open}</td>
+      <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td>
+      <td class="num ${g.net_r > 0 ? 'text-green' : g.net_r < 0 ? 'text-red' : ''}">${g.net_r > 0 ? '+' : ''}${g.net_r}R</td></tr>`).join('');
+  const rows = b.signals.map(s => `<tr>
+      <td>${fmtTime(s.time)}</td><td class="mono">${esc(s.symbol)}</td><td>${esc(s.timeframe)}</td><td>${sideBadge(s.side)}</td>
+      <td>${esc(s.setup)}${s.active ? '' : '<span class="off">(off)</span>'}</td>
+      <td class="num">${s.entry}</td><td class="num">${s.sl}</td><td class="num">${s.tp}</td>
+      <td>${resultBadge(s.result)}</td><td>${s.closed_time ? fmtTime(s.closed_time) : '–'}</td></tr>`).join('');
+  const errs = b.errors.map(e => `<div class="err">${esc(e.symbol)} ${esc(e.interval)}: ${esc(e.error)}</div>`).join('');
+  $('backfill').innerHTML = `<div class="content-fade-in">
+    <div class="tile hist">${esc(b.note)}</div>${errs}
+    <div class="table-wrap"><table class="table"><thead><tr><th>Setup</th><th class="num">Signals</th><th class="num">Wins (TP)</th><th class="num">Losses (SL)</th><th class="num">Still open</th><th class="num">Win rate</th><th class="num">Net</th></tr></thead>
+      <tbody>${sum || '<tr><td colspan="7" class="empty">No signals in this period.</td></tr>'}</tbody></table></div>
+    <p class="foot-note">Net is in R: a win = +2R (TP is twice the SL distance), a loss = −1R. Breakeven win rate is about 34% before spread. Setups marked (off) don't create live signals. M15 history only reaches back about 3 weeks.</p>
+    <div class="table-wrap" style="margin-top:1rem"><table class="table"><thead><tr><th>Time</th><th>Symbol</th><th>TF</th><th>Side</th><th>Setup</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP</th><th>Result</th><th>Closed</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="10" class="empty">No signals in this period.</td></tr>'}</tbody></table></div></div>`;
+}
+
+$('bfBtn').onclick = async () => {
+  const btn = $('bfBtn');
+  btn.disabled = true; btn.textContent = 'Loading…';
+  $('backfill').innerHTML = '<div class="skeleton" style="height:180px"></div>';
+  try { renderBackfill(await api('/api/backfill?days=' + $('bfDays').value)); }
+  catch (e) { $('backfill').innerHTML = `<div class="err">${esc(e.message)}</div>`; toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Show past signals'; }
+};
+
+$('cards').innerHTML = skeletonCards(6);
+loadStatus(); loadSignals();
+setInterval(() => { loadStatus(); loadSignals(); }, 60000);
+</script>
+<script src="/static/cryptoforge-candles.js"></script>
+</body>
+</html>

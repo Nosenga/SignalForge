@@ -1,0 +1,229 @@
+from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from contextlib import asynccontextmanager
+from sqlalchemy.orm import Session
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import List, Optional
+import asyncio
+import json
+import logging
+
+from database import Base, engine, get_db, SessionLocal
+from models import Strategy, Signal
+from schemas import WebhookPayload, SignalOut, StrategyOut
+from config import settings
+from signal_engine import engine as signal_engine, DISCLAIMER
+
+Base.metadata.create_all(bind=engine)
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("lazytrader")
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def _run_scan():
+    db = SessionLocal()
+    try:
+        return signal_engine.scan(db)
+    finally:
+        db.close()
+
+
+async def _auto_scan_loop():
+    """Scan once at startup, then shortly after every candle closes."""
+    if signal_engine.is_configured():
+        await asyncio.to_thread(_run_scan)
+    while True:
+        run_at = signal_engine.next_bar_close() + timedelta(seconds=settings.scan_delay_seconds)
+        signal_engine.next_scan_at = run_at
+        await asyncio.sleep(max(1.0, (run_at - datetime.now(timezone.utc)).total_seconds()))
+        if not signal_engine.is_configured():
+            log.warning("Auto-scan skipped: no market data API key set in .env")
+            continue
+        try:
+            results = await asyncio.to_thread(_run_scan)
+            log.info("Auto-scan done: %s", ", ".join(f"{r['symbol']} {r['interval']}={r['status']}" for r in results))
+        except Exception:
+            log.exception("Auto-scan failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_auto_scan_loop()) if settings.auto_scan else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="SignalForge (TradeForge)", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+def _dt_from_ms(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+
+@app.post("/webhook/{strategy_name}")
+async def receive_webhook(strategy_name: str, request: Request, db: Session = Depends(get_db)):
+    # 1. Unknown strategy → 404 before anything else
+    strategy = db.query(Strategy).filter(Strategy.name == strategy_name).first()
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Unknown strategy")
+
+    # 2. Parse + validate
+    try:
+        body = await request.json()
+        payload = WebhookPayload(**body)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid payload: {e}")
+
+    # 3. Secret check (single global)
+    if payload.secret != settings.webhook_secret:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    # 4. Strategy name in URL must match body
+    if payload.strategy != strategy_name:
+        raise HTTPException(status_code=400, detail="Strategy name mismatch")
+
+    # 5. Strategy disabled → accept but don't store (so TradingView doesn't retry)
+    if not strategy.is_active:
+        return {"status": "ignored", "reason": "strategy disabled"}
+
+    # 6. Dedupe on (symbol, strategy, timestamp)
+    ts = _dt_from_ms(payload.time)
+    existing = db.query(Signal).filter(
+        Signal.strategy_id == strategy.id,
+        Signal.symbol == payload.symbol,
+        Signal.timestamp == ts,
+    ).first()
+    if existing:
+        return {"status": "duplicate", "signal_id": existing.id}
+
+    # 7. Insert
+    sig = Signal(
+        strategy_id=strategy.id,
+        symbol=payload.symbol,
+        side=payload.side,
+        entry_price=payload.entry,
+        sl_price=payload.sl,
+        tp_price=payload.tp,
+        entry_type=payload.entry_type or "market",
+        lot_size=payload.lot or 0.01,
+        status="PENDING",
+        timestamp=ts,
+        raw_payload=json.dumps(body),
+    )
+    db.add(sig)
+    db.commit()
+    db.refresh(sig)
+    return {"status": "success", "signal_id": sig.id}
+
+@app.get("/api/signals", response_model=List[SignalOut])
+def get_signals(
+    status: Optional[str] = None,
+    strategy: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    q = db.query(Signal).join(Strategy)
+    if status:
+        q = q.filter(Signal.status == status)
+    if strategy:
+        q = q.filter(Strategy.name == strategy)
+    return q.order_by(Signal.received_at.desc()).limit(200).all()
+
+@app.get("/api/strategies", response_model=List[StrategyOut])
+def get_strategies(db: Session = Depends(get_db)):
+    return db.query(Strategy).all()
+
+@app.put("/api/strategies/{strategy_id}/toggle", response_model=StrategyOut)
+def toggle_strategy(strategy_id: int, db: Session = Depends(get_db)):
+    s = db.query(Strategy).filter(Strategy.id == strategy_id).first()
+    if not s:
+        raise HTTPException(404, "Strategy not found")
+    s.is_active = not s.is_active
+    db.commit()
+    db.refresh(s)
+    return s
+
+@app.post("/api/signals/{signal_id}/close", response_model=SignalOut)
+def close_signal(signal_id: int, db: Session = Depends(get_db)):
+    s = db.query(Signal).filter(Signal.id == signal_id).first()
+    if not s:
+        raise HTTPException(404, "Signal not found")
+    if s.status == "CLOSED":
+        return s
+    s.status = "CLOSED"
+    s.closed_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(s)
+    return s
+
+# ---------------------------------------------------------------- signal engine
+@app.post("/api/scan")
+async def scan_now():
+    """Fetch the latest candles and run the strategy for every symbol now."""
+    if not signal_engine.is_configured():
+        raise HTTPException(400, "No market data API key set. Add TWELVEDATA_API_KEY to backend/.env and restart.")
+    results = await asyncio.to_thread(_run_scan)
+    return {"disclaimer": DISCLAIMER, "results": results}
+
+@app.get("/api/backfill")
+async def backfill(days: Optional[int] = None):
+    """Historical (would-have) signals over the past `days`, with win/loss. Nothing is saved."""
+    if not signal_engine.is_configured():
+        raise HTTPException(400, "No market data API key set. Add TWELVEDATA_API_KEY to backend/.env and restart.")
+    return await asyncio.to_thread(signal_engine.backfill, days)
+
+@app.get("/api/research/fetch-history")
+async def fetch_history(intervals: str = "15min,1h,4h", bars: int = 5000):
+    """Download the longest history the plan allows (1 credit per symbol/timeframe) to
+    backend/research_data/*.csv, for offline strategy research. Uses ~9 credits."""
+    if not signal_engine.is_configured():
+        raise HTTPException(400, "No market data API key set.")
+    return await asyncio.to_thread(_fetch_history, intervals, bars)
+
+def _fetch_history(intervals: str, bars: int):
+    from market_data import ProviderError, closed_candles
+    out_dir = Path(__file__).parent / "research_data"
+    out_dir.mkdir(exist_ok=True)
+    saved, errors = [], []
+    for interval in [i.strip() for i in intervals.split(",") if i.strip()]:
+        for symbol in signal_engine.symbols:
+            for p in signal_engine._providers():
+                try:
+                    candles = closed_candles(p.get_candles(symbol, interval, min(bars, 5000)), interval)
+                except ProviderError as e:
+                    errors.append(f"{symbol} {interval} {p.name}: {e}")
+                    continue
+                path = out_dir / f"{symbol}_{interval}.csv"
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("time,open,high,low,close\n")
+                    for c in candles:
+                        f.write(f"{c.time.isoformat()},{c.open},{c.high},{c.low},{c.close}\n")
+                saved.append({"file": path.name, "bars": len(candles), "provider": p.name,
+                              "from": candles[0].time.isoformat(), "to": candles[-1].time.isoformat()})
+                break
+    return {"saved": saved, "errors": errors}
+
+@app.get("/api/engine/status")
+def engine_status():
+    """Provider, API usage, last scan per symbol (trend, indicators) and next scheduled scan."""
+    return signal_engine.status()
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}

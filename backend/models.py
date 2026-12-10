@@ -1,0 +1,33 @@
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy.orm import relationship
+from datetime import datetime, timezone
+from database import Base
+
+class Strategy(Base):
+    __tablename__ = "strategies"
+    id = Column(Integer, primary_key=True)
+    name = Column(String, unique=True, nullable=False, index=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    signals = relationship("Signal", back_populates="strategy")
+
+class Signal(Base):
+    __tablename__ = "signals"
+    id = Column(Integer, primary_key=True)
+    strategy_id = Column(Integer, ForeignKey("strategies.id"), nullable=False)
+    symbol = Column(String, nullable=False, index=True)
+    side = Column(String, nullable=False)  # BUY / SELL
+    entry_price = Column(Float, nullable=False)
+    sl_price = Column(Float, nullable=False)
+    tp_price = Column(Float, nullable=False)
+    entry_type = Column(String, default="market", nullable=False)
+    lot_size = Column(Float, default=0.01, nullable=False)
+    status = Column(String, default="PENDING", nullable=False, index=True)
+    timestamp = Column(DateTime, nullable=False)        # bar-close time from Pine
+    received_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    closed_at = Column(DateTime, nullable=True)
+    raw_payload = Column(Text, nullable=True)
+    strategy = relationship("Strategy", back_populates="signals")
+
+    @property
+    def strategy_name(self) -> str:
+        return self.strategy.name if self.strategy else ""

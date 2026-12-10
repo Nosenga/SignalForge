@@ -1,0 +1,25 @@
+/* SignalForge: CryptoForge candles, made fainter (#bg .09, #bg2 .05) so they don't compete with prices. */
+/* CryptoForge candle background CSS.
+   From CryptoForge obsidian.css (#bg/#bg2/#mk/#flash/#src/.bgt rules) with the
+   opacity overrides from tradeforge.css (#bg .18, #bg2 .08, #mk .7).
+   Uses TradeForge vars if present, with fallbacks. */
+#bg, #bg2, #mk, #flash { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#bg {
+  opacity: .09;
+  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(0,0,0,.65), #000 82%);
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(0,0,0,.65), #000 82%);
+}
+#bg2 { opacity: .05; filter: blur(3px); }
+#mk { opacity: .7; }
+#flash { opacity: 0; }
+#src { position: fixed; left: 16px; bottom: 12px; z-index: 2; font: 11px var(--font-mono, 'Space Mono', monospace); color: var(--text-3, #64748b); }
+#src::before { content: "\25CF"; margin-right: 6px; }
+#src.on::before { color: var(--green, #00e676); }
+.bgt { background: rgba(31,31,46,.6); color: var(--text-2, #94a3b8); border: 1px solid rgba(31,31,46,.8); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: 13px var(--font-sans, 'Inter', sans-serif); transition: all .2s; }
+.bgt:hover { background: rgba(31,31,46,.9); color: var(--text, #f8fafc); border-color: rgba(59,130,246,.4); }
+/* Page content must sit above the canvases (CryptoForge uses .wrap{position:relative;z-index:2}). */
+@media (prefers-reduced-motion: reduce) { #bg, #bg2, #mk { opacity: .06; } }
+
+/* SignalForge content above the canvases */
+.container, .footer { position: relative; z-index: 2; }
+.bgt.off { opacity: .6; }

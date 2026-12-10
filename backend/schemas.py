@@ -1,0 +1,41 @@
+from pydantic import BaseModel, Field
+from datetime import datetime
+from typing import Optional
+
+class WebhookPayload(BaseModel):
+    secret: str
+    strategy: str
+    symbol: str
+    side: str = Field(pattern="^(BUY|SELL)$")
+    entry: float
+    sl: float
+    tp: float
+    time: int  # Pine's time in ms
+    lot: Optional[float] = 0.01
+    entry_type: Optional[str] = "market"
+
+class SignalOut(BaseModel):
+    id: int
+    strategy_name: str
+    symbol: str
+    side: str
+    entry_price: float
+    sl_price: float
+    tp_price: float
+    entry_type: str
+    lot_size: float
+    status: str
+    timestamp: datetime
+    received_at: datetime
+    closed_at: Optional[datetime]
+
+    class Config:
+        from_attributes = True
+
+class StrategyOut(BaseModel):
+    id: int
+    name: str
+    is_active: bool
+
+    class Config:
+        from_attributes = True

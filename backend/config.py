@@ -1,0 +1,45 @@
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    webhook_secret: str = "change_me_strong_random"
+    database_url: str = "sqlite:///./lazytrader.db"
+    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+
+    # --- Market data ---------------------------------------------------------
+    # Which provider to use first, and which to try if it fails for a symbol
+    # (e.g. XAU/USD not included in the Twelve Data free plan). Blank = none.
+    data_provider: str = "twelvedata"        # twelvedata | oanda
+    fallback_provider: str = ""              # "" | oanda | twelvedata
+
+    twelvedata_api_key: str = ""             # set TWELVEDATA_API_KEY in .env
+    twelvedata_calls_per_minute: int = 8     # free Basic plan limits
+    twelvedata_calls_per_day: int = 800
+
+    oanda_api_token: str = ""                # set OANDA_API_TOKEN in .env
+    oanda_environment: str = "practice"      # practice | live
+
+    # --- Signal engine -------------------------------------------------------
+    signal_symbols: str = "XAUUSD,EURUSD,USDJPY"
+    # Timeframes to scan, comma separated: 15min, 30min, 1h, 4h.
+    # Budget on the free plan: 3 symbols x (6 H4 + 24 H1 + 96 M15) = 378 calls/day of 800.
+    signal_intervals: str = "4h,1h,15min"
+    signal_interval: str = ""                # old single-timeframe setting; used only if signal_intervals is blank
+    auto_scan: bool = True                   # scan automatically after each candle closes
+    scan_delay_seconds: int = 90             # wait after the close so the provider has the final bar
+    default_lot_size: float = 0.01
+    backfill_days: int = 21                  # default look-back for the "past signals" view
+
+    # --- Risk / filters (chosen from a backtest on Twelve Data history, see SIGNALS.md) ---
+    sl_atr_mult: float = 2.5                 # EMA setups: stop = 2.5 x ATR14 (was 1.5, too tight)
+    risk_reward: float = 2.0                 # TP = 2 x stop distance
+    skip_weekend_bars: bool = True           # Twelve Data sends weekend candles MetaTrader doesn't have
+    htf_filter: bool = True                  # M15/H1 signals only when the H4 trend agrees
+    htf_interval: str = "4h"
+    # Setups that create live signals. Others still show in the backfill for comparison.
+    # Leave blank to make every setup live.
+    active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,EMA_Pullback_M15,SMC_Sweep_M15"
+
+    class Config:
+        env_file = ".env"
+
+settings = Settings()

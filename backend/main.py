@@ -160,7 +160,7 @@ def close_signal(signal_id: int, db: Session = Depends(get_db)):
     s = db.query(Signal).filter(Signal.id == signal_id).first()
     if not s:
         raise HTTPException(404, "Signal not found")
-    if s.status == "CLOSED":
+    if s.status != "PENDING":      # already closed or auto-tracked (WIN / LOSS / EXPIRED)
         return s
     s.status = "CLOSED"
     s.closed_at = datetime.now(timezone.utc)
@@ -176,6 +176,31 @@ async def scan_now():
         raise HTTPException(400, "No market data API key set. Add TWELVEDATA_API_KEY to backend/.env and restart.")
     results = await asyncio.to_thread(_run_scan)
     return {"disclaimer": DISCLAIMER, "results": results}
+
+@app.get("/api/signals/stats")
+def signal_stats(db: Session = Depends(get_db)):
+    """Live results of auto-tracked signals (WIN / LOSS / EXPIRED) per strategy."""
+    return signal_engine.live_stats(db)
+
+@app.post("/api/telegram/test")
+async def telegram_test():
+    """Send a test message to your Telegram chat."""
+    import notifier
+    if not notifier.enabled():
+        raise HTTPException(400, "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in backend/.env and restart.")
+    ok = await asyncio.to_thread(notifier.send, "✅ SignalForge is connected. New live signals will arrive here.")
+    if not ok:
+        raise HTTPException(502, "Telegram rejected the message. Check the token and chat id (see the server log).")
+    return {"status": "sent"}
+
+@app.get("/api/telegram/chats")
+async def telegram_chats():
+    """After you send any message to your bot, this lists the chat ids it can see."""
+    import notifier
+    try:
+        return {"chats": await asyncio.to_thread(notifier.find_chat_ids)}
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
 
 @app.get("/api/backfill")
 async def backfill(days: Optional[int] = None):

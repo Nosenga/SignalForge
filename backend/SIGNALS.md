@@ -97,3 +97,26 @@ Caveats: deciding which setups are live used all the data, so expect live result
 worse than the table. M15 and SMC have small samples (7 weeks; 16 to 26 trades). Even
 the live set had losing months (e.g. Mar, Apr and Jul 2026). Treat this as a starting
 point and keep checking the backfill.
+
+## Telegram alerts (free)
+1. In Telegram, open **@BotFather**, send `/newbot`, and pick a name. BotFather replies with a token.
+2. Add it to `backend/.env`: `TELEGRAM_BOT_TOKEN=123456:ABC...`
+3. Open a chat with your new bot and send it any message (e.g. "hi").
+4. Restart the server and open http://127.0.0.1:8000/api/telegram/chats. Copy your `chat_id`
+   into `.env`: `TELEGRAM_CHAT_ID=123456789`
+5. Restart, then click **Send test alert** on the dashboard (Live results panel).
+
+You get a message for every new live signal (side, entry, SL, TP, setup, candle time in UTC+2)
+and, with `TELEGRAM_NOTIFY_RESULTS=true`, another when it hits TP, SL or expires.
+Telegram bots are free. Keep the token secret: it lives only in `.env`, which is gitignored.
+
+## Automatic results
+After every scan, open (PENDING) live signals are checked against the candles that were just
+fetched, so this costs no extra API calls:
+- **WIN**: TP touched first (+R = TP distance / SL distance, normally +2R)
+- **LOSS**: SL touched first, or both in the same candle (-1R)
+- **EXPIRED**: neither within `SIGNAL_EXPIRY_BARS` candles (100 = about 17 days on H4,
+  4 days on H1, 1 day on M15); R is taken at that candle's close
+The **Live results** panel shows win rate and net R per setup from these real signals.
+"Mark closed" is still there for signals you closed yourself; those aren't counted.
+Results use mid prices from the data provider, so your broker's fills and spread will differ a bit.

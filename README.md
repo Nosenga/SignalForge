@@ -39,6 +39,8 @@ It:
 - **Scans** XAUUSD, EURUSD and USDJPY on H4, H1 and M15 right after each candle closes
 - **Generates** BUY/SELL signals with entry, stop loss and take profit (1:2 risk/reward)
 - **Filters** M15 and H1 signals so they only fire in the direction of the H4 trend
+- **Alerts** you on Telegram (free) the moment a new live signal fires
+- **Tracks** every live signal automatically and marks it WIN, LOSS or EXPIRED
 - **Backfills** past signals and shows which ones would have hit TP or SL
 - **Stores** signals in SQLite and shows them on a simple dashboard
 - **Still accepts** TradingView-style webhooks (the original backend)
@@ -69,6 +71,13 @@ Built so you can get trade ideas without staring at charts all day.
 - **Scan now** button (cached, so it doesn't waste credits)
 - **Past signals (backfill)** with win rate and net R per setup, over the past 1 week to 3 months
 - Times shown in your own time zone
+
+### 🔔 Alerts & Live Results
+- **Telegram bot alerts** for each new live signal: side, entry, SL, TP, setup and time
+- **Result alerts** when a signal hits TP or SL, or expires
+- **Automatic tracking** using candles already fetched (no extra API credits)
+- **Live results panel** with win rate and net R per setup, from real signals only
+- **Free**: Telegram bots cost nothing, and alerts switch off if no token is set
 
 ### 🧪 Research
 - **History export**: `GET /api/research/fetch-history` saves up to 5,000 candles per symbol and timeframe to CSV (9 credits)
@@ -139,7 +148,8 @@ lazy-trader-hub/
 │   ├── models.py              # Strategy, Signal tables
 │   ├── schemas.py             # Pydantic request/response models
 │   ├── seed.py                # Creates the strategy rows
-│   ├── signal_engine.py       # Fetch → strategy → filter → store, backfill
+│   ├── signal_engine.py       # Fetch → strategy → filter → store, tracking, backfill
+│   ├── notifier.py            # Telegram alerts
 │   ├── indicators.py          # EMA, RSI, ATR (Wilder)
 │   ├── market_data/
 │   │   ├── base.py            # Candle, symbols, intervals, weekend filter
@@ -239,6 +249,15 @@ HTF_INTERVAL=4h
 ACTIVE_STRATEGIES=EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,EMA_Pullback_M15,SMC_Sweep_M15
 ```
 
+**Telegram alerts (optional, free)**
+```
+TELEGRAM_BOT_TOKEN=               # from @BotFather
+TELEGRAM_CHAT_ID=                 # see /api/telegram/chats
+TELEGRAM_NOTIFY_RESULTS=true
+DISPLAY_UTC_OFFSET_HOURS=2
+SIGNAL_EXPIRY_BARS=100
+```
+
 **Original webhook backend**
 ```
 WEBHOOK_SECRET=change_me_strong_random
@@ -257,6 +276,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 | GET | `/api/signals?status=PENDING&strategy=EMA_Trend_H4` | List signals (latest 200) |
 | POST | `/api/signals/{signal_id}/close` | Mark a signal closed |
 | POST | `/api/scan` | Scan all symbols and timeframes now |
+| GET | `/api/signals/stats` | Live results per setup (WIN / LOSS / EXPIRED, win rate, net R) |
 | GET | `/api/backfill?days=21` | Past would-have signals with win/loss (nothing saved) |
 
 ### Engine & Strategies
@@ -266,6 +286,13 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 | GET | `/api/engine/status` | Provider, credit usage, last scan per symbol/timeframe, next scan |
 | GET | `/api/strategies` | List strategies |
 | PUT | `/api/strategies/{strategy_id}/toggle` | Turn a strategy on/off |
+
+### Telegram
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/telegram/test` | Send a test alert |
+| GET | `/api/telegram/chats` | List chat ids that messaged your bot (setup helper) |
 
 ### Research & Webhooks
 
@@ -342,6 +369,8 @@ Use the **Past signals** panel to keep checking how each setup is doing.
 │       last closed candle                                 │
 │     - M15/H1: skip if the H4 trend disagrees             │
 │     - Save new signals for live setups (deduplicated)    │
+│     - Mark open signals WIN / LOSS / EXPIRED             │
+│     - Send Telegram alerts                               │
 │                                                          │
 │  3. Dashboard refreshes every 60 seconds                 │
 │                                                          │
@@ -355,11 +384,12 @@ Use the **Past signals** panel to keep checking how each setup is doing.
    ↓
 2. Signal saved as PENDING with entry, SL, TP
    ↓
-3. You see it on the dashboard
+3. Telegram pings your phone, and it shows on the dashboard
    ↓
 4. You decide, and enter it in MetaTrader yourself
    ↓
-5. Click "Mark closed" when you're done with it
+5. Each scan checks it: TP hit → WIN, SL hit → LOSS,
+   neither after 100 candles → EXPIRED (Telegram tells you)
 ```
 
 ---
@@ -373,8 +403,8 @@ Use the **Past signals** panel to keep checking how each setup is doing.
 [x] Phase 4: Multi-timeframe — H4 + H1 + M15 with H4 trend filter
 [x] Phase 5: Dashboard — market cards, signals table, scan now
 [x] Phase 6: Backfill + backtest — would-have signals, win rate, net R
-[ ] Phase 7: Notifications — Telegram/email/push when a signal fires
-[ ] Phase 8: Auto-close tracking — mark live signals WIN/LOSS when TP/SL hits
+[x] Phase 7: Notifications — free Telegram alerts for new signals and results
+[x] Phase 8: Auto result tracking — live signals marked WIN/LOSS/EXPIRED
 [ ] Phase 9: Position sizing — lot size from account balance and risk %
 [ ] Phase 10: TradeForge integration — share data and UI with the main platform
 [ ] Phase 11: Deployment — run 24/7 on a small cloud server
@@ -386,6 +416,7 @@ Use the **Past signals** panel to keep checking how each setup is doing.
 
 - `.env` is gitignored, so API keys are never committed
 - The Twelve Data key is sent in a request header, never in URLs or logs
+- The Telegram bot token lives only in `.env`
 - Webhooks require a shared secret
 - CORS is restricted to localhost during development
 - The server is meant to run locally. Don't expose it to the internet without adding authentication.

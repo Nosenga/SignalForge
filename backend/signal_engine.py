@@ -18,6 +18,7 @@ from config import settings
 from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
 from models import Signal, Strategy
 from strategies import ema_trend, smc
+import notifier
 
 log = logging.getLogger("signal_engine")
 
@@ -72,6 +73,8 @@ class SignalEngine:
         self._cache: Dict[Tuple[str, str], dict] = {}   # (symbol, interval) -> {provider, candles, fetched_at}
         self._lock = threading.Lock()
         self.last_results: Dict[str, dict] = {}
+        self.last_tracked: List[dict] = []
+        self._new_alerts: List[dict] = []
         self.last_scan_at: Optional[datetime] = None
         self.next_scan_at: Optional[datetime] = None
 
@@ -142,6 +145,7 @@ class SignalEngine:
     def scan(self, db: Session) -> List[dict]:
         with self._lock:
             now = datetime.now(timezone.utc)
+            self._new_alerts = []
             results = [
                 self._scan_symbol(db, symbol, interval, now)
                 for interval in self.intervals
@@ -149,7 +153,103 @@ class SignalEngine:
             ]
             self.last_scan_at = now
             self.last_results = {f"{r['symbol']}|{r['interval']}": r for r in results}
+            tracked = self.track_open(db, now)
+            if tracked:
+                self.last_tracked = tracked
+            self._send_alerts(self._new_alerts, tracked)
             return results
+
+    # ------------------------------------------------------------ alerts
+    def _send_alerts(self, new_signals: List[dict], tracked: List[dict]) -> None:
+        if not notifier.enabled():
+            return
+        for a in new_signals:
+            notifier.send(notifier.signal_message(**a))
+        if settings.telegram_notify_results:
+            for t in tracked:
+                notifier.send(notifier.result_message(
+                    t["symbol"], t["timeframe"], t["strategy"], t["side"],
+                    t["result"], t["entry"], t["exit"], t["r"]))
+
+    # ---------------------------------------------------- result tracking
+    def track_open(self, db: Session, now: Optional[datetime] = None) -> List[dict]:
+        """Mark PENDING engine signals as WIN / LOSS / EXPIRED using candles already in the cache.
+
+        Same rules as the backfill: first of SL or TP to be touched after the signal candle;
+        a candle touching both counts as a LOSS. No extra API calls."""
+        now = now or datetime.now(timezone.utc)
+        updates = []
+        for sig in db.query(Signal).filter(Signal.status == "PENDING").all():
+            payload = sig._payload()
+            interval = payload.get("interval")
+            if payload.get("source") != "signal_engine" or interval not in self.intervals:
+                continue
+            cached = self._cache.get((sig.symbol, interval))
+            if not cached:
+                continue
+            step = self._step(interval)
+            opened = sig.timestamp if sig.timestamp.tzinfo else sig.timestamp.replace(tzinfo=timezone.utc)
+            after = [c for c in cached["candles"] if c.time >= opened]
+            if not after:
+                continue
+            risk = abs(sig.entry_price - sig.sl_price) or 1e-12
+            sign = 1 if sig.side == "BUY" else -1
+            result = exit_price = closed = None
+            for c in after:
+                hit_sl = c.low <= sig.sl_price if sign > 0 else c.high >= sig.sl_price
+                hit_tp = c.high >= sig.tp_price if sign > 0 else c.low <= sig.tp_price
+                if hit_sl:
+                    result, exit_price, closed = "LOSS", sig.sl_price, c.time + step
+                    break
+                if hit_tp:
+                    result, exit_price, closed = "WIN", sig.tp_price, c.time + step
+                    break
+            if result is None and len(after) >= settings.signal_expiry_bars:
+                last = after[settings.signal_expiry_bars - 1]
+                result, exit_price, closed = "EXPIRED", last.close, last.time + step
+            if result is None:
+                continue
+            r = round(sign * (exit_price - sig.entry_price) / risk, 2)
+            payload["result"] = {"status": result, "exit": exit_price, "r": r, "at": closed.isoformat()}
+            sig.raw_payload = json.dumps(payload)
+            sig.status = result
+            sig.closed_at = closed
+            updates.append({
+                "id": sig.id, "symbol": sig.symbol, "interval": interval,
+                "timeframe": ema_trend.TF_NAMES.get(interval, interval),
+                "strategy": sig.strategy_name, "side": sig.side, "result": result,
+                "entry": sig.entry_price, "exit": exit_price, "r": r,
+            })
+            log.info("Signal %s %s %s %s: %s (%+.2fR)", sig.id, sig.symbol, interval, sig.side, result, r)
+        if updates:
+            db.commit()
+        return updates
+
+    def live_stats(self, db: Session) -> dict:
+        """Results of real (not backfilled) signals that were auto-tracked."""
+        groups: Dict[str, dict] = {}
+        open_count = 0
+        for sig in db.query(Signal).all():
+            if sig.status == "PENDING":
+                open_count += 1
+                continue
+            if sig.status not in ("WIN", "LOSS", "EXPIRED"):
+                continue
+            for key in (sig.strategy_name, "ALL"):
+                g = groups.setdefault(key, {"strategy": key, "signals": 0, "wins": 0, "losses": 0, "expired": 0, "net_r": 0.0})
+                g["signals"] += 1
+                g["wins"] += sig.status == "WIN"
+                g["losses"] += sig.status == "LOSS"
+                g["expired"] += sig.status == "EXPIRED"
+                g["net_r"] += sig.result_r or 0.0
+        out = []
+        for g in groups.values():
+            decided = g["wins"] + g["losses"]
+            g["win_rate"] = round(100 * g["wins"] / decided, 1) if decided else None
+            g["net_r"] = round(g["net_r"], 1)
+            out.append(g)
+        out.sort(key=lambda g: (g["strategy"] == "ALL", g["strategy"]))
+        return {"open": open_count, "summary": out}
 
     def _get_strategy(self, db: Session, name: str) -> Strategy:
         s = db.query(Strategy).filter(Strategy.name == name).first()
@@ -272,6 +372,10 @@ class SignalEngine:
         db.commit()
         db.refresh(sig)
         log.info("New %s %s signal %s %s @ %s (SL %s, TP %s)", name, ev.side, symbol, interval, ev.entry, ev.sl, ev.tp)
+        self._new_alerts.append({
+            "symbol": symbol, "timeframe": ema_trend.TF_NAMES.get(interval, interval), "strategy": name,
+            "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
+        })
         return {"signal_id": sig.id, "new": True}
 
     # -------------------------------------------------------------- backfill
@@ -369,6 +473,8 @@ class SignalEngine:
             "sl_atr_mult": ema_trend.SL_ATR_MULT,
             "risk_reward": ema_trend.RR,
             "auto_scan": settings.auto_scan,
+            "telegram": notifier.enabled(),
+            "last_tracked": self.last_tracked,
             "last_scan_at": self.last_scan_at.isoformat() if self.last_scan_at else None,
             "next_scan_at": self.next_scan_at.isoformat() if self.next_scan_at else None,
             "last_results": list(self.last_results.values()),

@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Foreig
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from database import Base
+import json
 
 class Strategy(Base):
     __tablename__ = "strategies"
@@ -27,6 +28,25 @@ class Signal(Base):
     closed_at = Column(DateTime, nullable=True)
     raw_payload = Column(Text, nullable=True)
     strategy = relationship("Strategy", back_populates="signals")
+
+    def _payload(self) -> dict:
+        try:
+            return json.loads(self.raw_payload or "{}")
+        except ValueError:
+            return {}
+
+    @property
+    def result_r(self):
+        """R multiple for an auto-tracked result (WIN / LOSS / EXPIRED), else None."""
+        return (self._payload().get("result") or {}).get("r")
+
+    @property
+    def exit_price(self):
+        return (self._payload().get("result") or {}).get("exit")
+
+    @property
+    def interval(self):
+        return self._payload().get("interval")
 
     @property
     def strategy_name(self) -> str:

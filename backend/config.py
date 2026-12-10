@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     # Leave blank to make every setup live.
     active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,EMA_Pullback_M15,SMC_Sweep_M15"
 
+    # --- Alerts & result tracking (free) -------------------------------------
+    telegram_bot_token: str = ""             # from @BotFather; blank = alerts off
+    telegram_chat_id: str = ""               # your chat id (GET /api/telegram/chats helps find it)
+    telegram_notify_results: bool = True     # also message WIN / LOSS / EXPIRED
+    display_utc_offset_hours: float = 2.0    # times in alerts (South Africa = UTC+2)
+    signal_expiry_bars: int = 100            # a live signal expires after this many candles of its timeframe
+
     class Config:
         env_file = ".env"
 

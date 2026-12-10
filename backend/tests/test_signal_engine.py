@@ -22,6 +22,9 @@ os.environ.update({
     "HTF_FILTER": "false",
     "ACTIVE_STRATEGIES": "",
     "SL_ATR_MULT": "1.5",
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_CHAT_ID": "",
+    "SIGNAL_EXPIRY_BARS": "100",
 })
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -401,6 +404,109 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(all(r["htf_trend"] == "down" for r in results))
 
 
+class TrackingTests(unittest.TestCase):
+    """Auto WIN / LOSS / EXPIRED marking of live signals, and Telegram alerts."""
+
+    def setUp(self):
+        from database import Base, SessionLocal, engine as db_engine
+        import signal_engine
+        Base.metadata.drop_all(bind=db_engine)
+        Base.metadata.create_all(bind=db_engine)
+        self.db = SessionLocal()
+        self.eng = signal_engine.SignalEngine()
+        self.eng.intervals = ["1h"]
+        self.t0 = datetime(2026, 12, 8, 10, tzinfo=timezone.utc)      # signal candle closed 10:00 UTC
+
+    def tearDown(self):
+        self.db.close()
+
+    def _signal(self, side="BUY", entry=100.0, sl=98.0, tp=104.0):
+        import json as _json
+        from models import Signal, Strategy
+        st = Strategy(name="EMA_Trend_H1", is_active=True)
+        self.db.add(st); self.db.commit()
+        sig = Signal(strategy_id=st.id, symbol="EURUSD", side=side, entry_price=entry, sl_price=sl, tp_price=tp,
+                     status="PENDING", timestamp=self.t0,
+                     raw_payload=_json.dumps({"source": "signal_engine", "interval": "1h"}))
+        self.db.add(sig); self.db.commit()
+        return sig
+
+    def _cache(self, bars):
+        cs = [Candle(self.t0 + H * k, 100, hi, lo, 100) for k, (lo, hi) in enumerate(bars)]
+        self.eng._cache[("EURUSD", "1h")] = {"provider": "twelvedata", "candles": cs, "fetched_at": self.t0}
+
+    def test_win(self):
+        sig = self._signal()
+        self._cache([(99, 101), (99.5, 104.5)])
+        up = self.eng.track_open(self.db)
+        self.assertEqual((up[0]["result"], up[0]["r"]), ("WIN", 2.0))
+        self.db.refresh(sig)
+        self.assertEqual(sig.status, "WIN")
+        self.assertEqual(sig.result_r, 2.0)
+        self.assertEqual(sig.exit_price, 104.0)
+
+    def test_loss_and_both_touched_counts_as_loss(self):
+        self._signal()
+        self._cache([(97, 105)])
+        up = self.eng.track_open(self.db)
+        self.assertEqual((up[0]["result"], up[0]["r"]), ("LOSS", -1.0))
+
+    def test_sell_win(self):
+        self._signal(side="SELL", entry=100, sl=102, tp=96)
+        self._cache([(99, 101), (95.5, 100)])
+        self.assertEqual(self.eng.track_open(self.db)[0]["result"], "WIN")
+
+    def test_still_open_then_expired(self):
+        from config import settings
+        sig = self._signal()
+        self._cache([(99, 101)] * 3)
+        self.assertEqual(self.eng.track_open(self.db), [])
+        with mock.patch.object(settings, "signal_expiry_bars", 3):
+            up = self.eng.track_open(self.db)
+        self.assertEqual(up[0]["result"], "EXPIRED")
+        self.assertEqual(up[0]["r"], 0.0)
+
+    def test_candles_before_signal_ignored(self):
+        self._signal()
+        cs = [Candle(self.t0 - H, 100, 110, 90, 100)]                    # before the signal closed
+        self.eng._cache[("EURUSD", "1h")] = {"provider": "x", "candles": cs, "fetched_at": self.t0}
+        self.assertEqual(self.eng.track_open(self.db), [])
+
+    def test_live_stats(self):
+        self._signal(); self._cache([(99, 105)])
+        self.eng.track_open(self.db)
+        st = self.eng.live_stats(self.db)
+        allrow = [g for g in st["summary"] if g["strategy"] == "ALL"][0]
+        self.assertEqual((allrow["wins"], allrow["losses"], allrow["net_r"], allrow["win_rate"]), (1, 0, 2.0, 100.0))
+
+    def test_alerts_sent_when_enabled(self):
+        import notifier
+        self._signal(); self._cache([(99, 105)])
+        tracked = self.eng.track_open(self.db)
+        new = [{"symbol": "XAUUSD", "timeframe": "H4", "strategy": "EMA_Pullback_H4", "side": "SELL",
+                "entry": 3773.73, "sl": 3797.54, "tp": 3726.12, "bar_close": self.t0, "reason": "test"}]
+        with mock.patch.object(notifier, "enabled", return_value=True), \
+             mock.patch.object(notifier, "send", return_value=True) as send:
+            self.eng._send_alerts(new, tracked)
+        texts = [c.args[0] for c in send.call_args_list]
+        self.assertEqual(len(texts), 2)
+        self.assertIn("SELL XAUUSD", texts[0]); self.assertIn("3797.54", texts[0]); self.assertIn("Not guaranteed", texts[0])
+        self.assertIn("UTC+2", texts[0])
+        self.assertIn("WIN", texts[1]); self.assertIn("+2.0R", texts[1])
+
+    def test_no_alerts_when_disabled(self):
+        import notifier
+        with mock.patch.object(notifier, "send") as send:
+            self.eng._send_alerts([{"x": 1}], [])
+        send.assert_not_called()
+
+    def test_send_never_raises(self):
+        import notifier
+        with mock.patch.object(notifier, "enabled", return_value=True), \
+             mock.patch.object(notifier, "_call", side_effect=RuntimeError("boom")):
+            self.assertFalse(notifier.send("hi"))
+
+
 class FilterTests(unittest.TestCase):
     def test_drop_weekend(self):
         from market_data.base import drop_weekend
@@ -435,6 +541,8 @@ class ApiTests(unittest.TestCase):
             self.assertIn("SignalForge", client.get("/").text)
             self.assertEqual(client.get("/api/signals").status_code, 200)
             self.assertEqual(client.get("/api/backfill").status_code, 400)
+            self.assertEqual(client.post("/api/telegram/test").status_code, 400)
+            self.assertIn("summary", client.get("/api/signals/stats").json())
             self.assertIn("Past signals", client.get("/").text)
             css = client.get("/static/tradeforge-theme.css")
             self.assertEqual(css.status_code, 200)

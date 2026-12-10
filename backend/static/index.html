@@ -95,7 +95,7 @@
   <!-- Stat tiles -->
   <div class="bento-grid">
     <div class="glass glass-hover bento"><span class="stat-label">Open signals</span><span class="stat-value" id="statOpen">–</span></div>
-    <div class="glass glass-hover bento"><span class="stat-label">Live setups</span><span class="stat-value" id="statSetups">–</span></div>
+    <div class="glass glass-hover bento"><span class="stat-label">Live results</span><span class="stat-value" id="statResults">–</span></div>
     <div class="glass glass-hover bento"><span class="stat-label">API calls today</span><span class="stat-value" id="statCalls">–</span></div>
     <div class="glass glass-hover bento"><span class="stat-label">Next scan</span><span class="stat-value" id="statNext">–</span></div>
   </div>
@@ -122,7 +122,10 @@
         <select class="input" id="statusFilter">
           <option value="">All</option>
           <option value="PENDING" selected>Open (pending)</option>
-          <option value="CLOSED">Closed</option>
+          <option value="WIN">Won (hit TP)</option>
+          <option value="LOSS">Lost (hit SL)</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="CLOSED">Closed by you</option>
         </select>
       </div>
     </div>
@@ -136,6 +139,21 @@
       </table>
     </div>
     <p class="foot-note">Times are shown in your computer's time zone. Entry is the close of the signal candle; enter at market and check the spread.</p>
+  </section>
+
+  <!-- Live results -->
+  <section class="section glass">
+    <div class="section-head">
+      <h2 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        Live results
+      </h2>
+      <div class="controls">
+        <span class="text-3" style="font-size:.8125rem" id="tgState">Telegram: –</span>
+        <button class="btn btn-ghost" id="tgBtn">Send test alert</button>
+      </div>
+    </div>
+    <div id="liveStats"><div class="tile hist">Live signals are marked WIN, LOSS or EXPIRED automatically when price reaches TP or SL. Results show up here once the first one closes.</div></div>
   </section>
 
   <!-- Backfill -->
@@ -175,6 +193,14 @@ const sideBadge = (side) => side === 'BUY' ? '<span class="badge badge-green">�
   : side === 'SELL' ? '<span class="badge badge-red">▼ SELL</span>' : '<span class="badge badge-yellow">● ' + esc(side || 'HOLD') + '</span>';
 const trendBadge = (t) => t === 'up' ? '<span class="badge badge-green">▲ Uptrend</span>'
   : t === 'down' ? '<span class="badge badge-red">▼ Downtrend</span>' : '<span class="badge badge-yellow">● Flat</span>';
+const statusBadge = (s) => {
+  const r = s.result_r != null ? ` ${s.result_r > 0 ? '+' : ''}${s.result_r}R` : '';
+  if (s.status === 'PENDING') return '<span class="badge badge-blue">OPEN</span>';
+  if (s.status === 'WIN') return `<span class="badge badge-green">WIN${r}</span>`;
+  if (s.status === 'LOSS') return `<span class="badge badge-red">LOSS${r}</span>`;
+  if (s.status === 'EXPIRED') return `<span class="badge badge-yellow">EXPIRED${r}</span>`;
+  return '<span class="badge badge-yellow">' + esc(s.status) + '</span>';
+};
 const resultBadge = (r) => r === 'WIN' ? '<span class="badge badge-green">WIN</span>'
   : r === 'LOSS' ? '<span class="badge badge-red">LOSS</span>' : '<span class="badge badge-blue">OPEN</span>';
 
@@ -235,7 +261,11 @@ async function loadStatus() {
     const td = s.usage.twelvedata || Object.values(s.usage)[0] || {};
     $('statCalls').innerHTML = td.calls_today !== undefined ? `${td.calls_today}<span class="text-3" style="font-size:1rem"> / ${td.per_day_limit}</span>` : '–';
     $('statNext').textContent = fmtClock(s.next_scan_at);
-    $('statSetups').textContent = Array.isArray(s.active_strategies) ? s.active_strategies.length : (s.strategies || []).length;
+    $('tgState').innerHTML = s.telegram ? 'Telegram: <span class="text-green">on</span>' : 'Telegram: <span class="text-3">off (see SIGNALS.md)</span>';
+    const prevTracked = window.__tracked || '';
+    const nowTracked = JSON.stringify(s.last_tracked || []);
+    if (prevTracked && nowTracked !== prevTracked) (s.last_tracked || []).forEach(t => toast(`${t.result}: ${t.side} ${t.symbol} ${t.timeframe} (${t.r > 0 ? '+' : ''}${t.r}R)`, t.result === 'WIN' ? 'success' : t.result === 'LOSS' ? 'error' : 'warning'));
+    window.__tracked = nowTracked;
     $('engineMeta').textContent = s.configured
       ? `${s.intervals.map(i => TF[i] || i).join(' + ')} · SL ${s.sl_atr_mult}×ATR · RR 1:${s.risk_reward}${s.htf_filter ? ' · ' + (TF[s.htf_filter] || s.htf_filter) + ' trend filter' : ''} · ${s.primary_provider}${s.fallback_provider ? ' → ' + s.fallback_provider : ''}`
       : 'No API key set: add TWELVEDATA_API_KEY to backend/.env and restart the server.';
@@ -258,11 +288,36 @@ async function loadSignals() {
         <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)}</td><td>${sideBadge(s.side)}</td>
         <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp_price}</td><td class="num">${s.lot_size}</td>
         <td>${esc(s.strategy_name)}</td>
-        <td>${s.status === 'PENDING' ? '<span class="badge badge-blue">PENDING</span>' : '<span class="badge badge-yellow">' + esc(s.status) + '</span>'}</td>
+        <td>${statusBadge(s)}</td>
         <td>${s.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>` : ''}</td>
       </tr>`).join('') : '<tr><td colspan="10" class="empty">No signals yet. Setups only fire when all their rules line up, so quiet periods are normal.</td></tr>';
   } catch (e) { toast('Could not load signals: ' + e.message, 'error'); }
 }
+
+async function loadStats() {
+  try {
+    const st = await api('/api/signals/stats');
+    const all = st.summary.find(g => g.strategy === 'ALL');
+    $('statResults').innerHTML = all
+      ? `<span class="${all.net_r > 0 ? 'text-green' : all.net_r < 0 ? 'text-red' : ''}">${all.net_r > 0 ? '+' : ''}${all.net_r}R</span><span class="text-3" style="font-size:1rem"> · ${all.wins}W ${all.losses}L</span>`
+      : '<span class="text-3" style="font-size:1rem">none closed yet</span>';
+    if (!st.summary.length) return;
+    $('liveStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Setup</th><th class="num">Closed</th><th class="num">Wins (TP)</th><th class="num">Losses (SL)</th><th class="num">Expired</th><th class="num">Win rate</th><th class="num">Net</th></tr></thead><tbody>
+      ${st.summary.map(g => `<tr class="${g.strategy === 'ALL' ? 'row-strong' : ''}"><td>${esc(g.strategy === 'ALL' ? 'All live signals' : g.strategy)}</td>
+        <td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td><td class="num">${g.expired}</td>
+        <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td>
+        <td class="num ${g.net_r > 0 ? 'text-green' : g.net_r < 0 ? 'text-red' : ''}">${g.net_r > 0 ? '+' : ''}${g.net_r}R</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="foot-note">${st.open} still open. Results use the same candles as the signals (mid prices), so your broker's fills and spread will differ a little. A few weeks of results is still a small sample.</p>`;
+  } catch (e) { /* stats are optional */ }
+}
+
+$('tgBtn').onclick = async () => {
+  const btn = $('tgBtn'); btn.disabled = true;
+  try { await api('/api/telegram/test', {method:'POST'}); toast('Test alert sent to Telegram', 'success'); }
+  catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; }
+};
 
 async function closeSignal(id) {
   try { await api(`/api/signals/${id}/close`, {method:'POST'}); toast('Signal marked closed', 'success'); loadSignals(); }
@@ -274,7 +329,7 @@ $('scanBtn').onclick = async () => {
   btn.disabled = true; btn.innerHTML = '<span class="animate-spin" style="display:inline-block">⟳</span> Scanning…';
   try {
     const r = await api('/api/scan', {method:'POST'});
-    renderCards(r.results); await loadSignals(); await loadStatus();
+    renderCards(r.results); await loadSignals(); await loadStatus(); await loadStats();
     const fresh = r.results.filter(x => x.new || (x.smc && x.smc.new)).length;
     const errs = r.results.filter(x => x.status === 'error').length;
     toast(fresh ? `${fresh} new signal${fresh > 1 ? 's' : ''}` : 'Scan done, no new signals', fresh ? 'success' : 'info');
@@ -316,8 +371,8 @@ $('bfBtn').onclick = async () => {
 };
 
 $('cards').innerHTML = skeletonCards(6);
-loadStatus(); loadSignals();
-setInterval(() => { loadStatus(); loadSignals(); }, 60000);
+loadStatus(); loadSignals(); loadStats();
+setInterval(() => { loadStatus(); loadSignals(); loadStats(); }, 60000);
 </script>
 <script src="/static/cryptoforge-candles.js"></script>
 </body>

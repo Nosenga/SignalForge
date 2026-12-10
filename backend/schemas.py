@@ -28,6 +28,9 @@ class SignalOut(BaseModel):
     timestamp: datetime
     received_at: datetime
     closed_at: Optional[datetime]
+    result_r: Optional[float] = None
+    exit_price: Optional[float] = None
+    interval: Optional[str] = None
 
     class Config:
         from_attributes = True

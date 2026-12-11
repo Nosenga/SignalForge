@@ -1,7 +1,8 @@
-# SignalForge
+# ⚡ SignalForge
 
-**Part of the TradeForge family.** SignalForge is a self-hosted signal generator for manual traders. It scans XAUUSD, EURUSD and USDJPY around the clock and posts BUY/SELL signals with an entry, stop loss and take profit. You copy them into MetaTrader by hand.
+**Part of the [TradeForge](https://github.com/Nosenga/TradeForge) family.** SignalForge is a self-hosted signal generator for manual traders. It scans XAUUSD, EURUSD and USDJPY around the clock and posts BUY/SELL signals with an entry, stop loss and take profit. You copy them into MetaTrader by hand.
 
+![TradeForge family](https://img.shields.io/badge/family-TradeForge-blueviolet)
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.14-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-teal)
@@ -13,6 +14,7 @@
 
 ## 📋 Table of Contents
 
+- [The TradeForge Family](#-the-tradeforge-family)
 - [What is SignalForge?](#-what-is-signalforge)
 - [Features](#-features)
 - [Tech Stack](#️-tech-stack)
@@ -29,9 +31,24 @@
 
 ---
 
+## 🧩 The TradeForge Family
+
+SignalForge is one of four projects in the **TradeForge** environment. Each lives in its own repo and runs on its own, but they share a look (the TradeForge theme), the same safety rule (paper, demo or testnet before any real money) and the same honesty rule (a win rate is only shown if a real backtest produced it). [TradeForge](https://github.com/Nosenga/TradeForge) is the umbrella platform and its README describes how they fit together.
+
+| Project | Role | Markets | Stack | Local address | Status |
+|---|---|---|---|---|---|
+| [**TradeForge**](https://github.com/Nosenga/TradeForge) | Umbrella platform: bots, signals, backtesting, Learn | Forex, gold, BTC (MT5 or Twelve Data) | FastAPI + React + Supabase | API `:8001`, UI `:5173` | Paper and MT5 demo bots |
+| [**SignalForge**](https://github.com/Nosenga/SignalForge) | Signals you copy into MetaTrader by hand | XAUUSD, EURUSD, USDJPY | FastAPI + SQLite | `:8000` | Live signals + Telegram alerts |
+| [**ScalpForge**](https://github.com/Nosenga/ScalpForge) | Scalping bot for MT5 | Forex, gold, BTC (MT5 demo) | Python + MetaTrader5 | `:8765` | Watch-only: backtest found no edge |
+| [**CryptoForge**](https://github.com/Nosenga/CryptoForge) | Binance Spot bot with exchange-side OCO | BTCUSDT, ETHUSDT | ASP.NET Core 8 + SQLite | `:5021` | Testnet validation, edge not proven |
+
+📍 **You are here: SignalForge.** Every project has its own port, so all four can run at once on one PC.
+
+---
+
 ## 🎯 What is SignalForge?
 
-TradeForge runs automated bots. SignalForge is its lighter sibling: it **only generates signals**, and **you** decide whether to take each trade in MetaTrader.
+TradeForge, the umbrella platform, runs automated bots. SignalForge is its lighter sibling: it **only generates signals**, and **you** decide whether to take each trade in MetaTrader.
 
 It:
 
@@ -140,7 +157,7 @@ Built so you can get trade ideas without staring at charts all day.
 ## 📂 Project Structure
 
 ```
-lazy-trader-hub/
+SignalForge/                   # local folder: lazy-trader-hub
 ├── backend/
 │   ├── main.py                # FastAPI app, endpoints, auto-scan loop
 │   ├── config.py              # Settings from .env
@@ -185,7 +202,8 @@ lazy-trader-hub/
 ### Setup (Windows PowerShell)
 
 ```powershell
-cd lazy-trader-hub\backend
+git clone https://github.com/Nosenga/SignalForge.git
+cd SignalForge\backend
 
 # Create the virtual environment
 python -m venv venv
@@ -200,11 +218,13 @@ notepad .env
 # (Optional) create the strategy rows
 .\venv\Scripts\python.exe seed.py
 
-# Start the server
-.\venv\Scripts\python.exe -m uvicorn main:app --reload
+# Start the server (port 8000)
+.\venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
 ```
 
 Open **http://127.0.0.1:8000/** for the dashboard and **http://127.0.0.1:8000/docs** for the interactive API docs.
+
+> SignalForge keeps port 8000 so the rest of the family can run beside it: the TradeForge API uses 8001, ScalpForge 8765 and CryptoForge 5021.
 
 > If PowerShell blocks `venv\Scripts\activate`, you don't need it: calling `.\venv\Scripts\python.exe` directly works the same.
 
@@ -406,7 +426,7 @@ Use the **Past signals** panel to keep checking how each setup is doing.
 [x] Phase 7: Notifications — free Telegram alerts for new signals and results
 [x] Phase 8: Auto result tracking — live signals marked WIN/LOSS/EXPIRED
 [ ] Phase 9: Position sizing — lot size from account balance and risk %
-[ ] Phase 10: TradeForge integration — share data and UI with the main platform
+[ ] Phase 10: TradeForge integration — show SignalForge signals inside the main platform
 [ ] Phase 11: Deployment — run 24/7 on a small cloud server
 ```
 
@@ -439,4 +459,6 @@ Private - Personal Project
 ---
 ### Built because I am way too lazy to be physically analyzing the market all the GAWD DAMN TIME ✌️🫩 by Godfrey Nosenga
 
-**Last Updated**: 2026-12-10
+**The TradeForge family:** [TradeForge](https://github.com/Nosenga/TradeForge) · [SignalForge](https://github.com/Nosenga/SignalForge) · [ScalpForge](https://github.com/Nosenga/ScalpForge) · [CryptoForge](https://github.com/Nosenga/CryptoForge)
+
+**Last Updated**: 2026-12-11

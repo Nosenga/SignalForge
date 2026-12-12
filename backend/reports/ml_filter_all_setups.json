@@ -1,0 +1,271 @@
+{
+  "generated": "2026-12-12T10:48:33+00:00",
+  "passed": false,
+  "threshold": 0.3986127669131268,
+  "take_share_valid": 0.201,
+  "take_share_test": 0.173,
+  "auc": {
+    "train": 0.788,
+    "valid": 0.499,
+    "test": 0.516
+  },
+  "signals": {
+    "all": 6897,
+    "train": 3443,
+    "valid": 1376,
+    "test": 2069
+  },
+  "periods": {
+    "train": "2009-06-26 to 2025-02-20",
+    "valid": "2025-02-20 to 2025-11-22",
+    "test": "2025-11-22 to 2026-12-11"
+  },
+  "test": {
+    "plain": {
+      "trades": 2069,
+      "win_pct": 31.0,
+      "total_r": -344.7,
+      "avg_r": -0.167,
+      "t": -5.45,
+      "max_dd_r": 356.9
+    },
+    "ml": {
+      "trades": 358,
+      "win_pct": 31.3,
+      "total_r": -61.0,
+      "avg_r": -0.17,
+      "t": -2.31,
+      "max_dd_r": 65.1
+    },
+    "plain_stress": {
+      "trades": 2069,
+      "win_pct": 30.1,
+      "total_r": -493.0,
+      "avg_r": -0.238,
+      "t": -7.81,
+      "max_dd_r": 503.3
+    },
+    "ml_stress": {
+      "trades": 358,
+      "win_pct": 30.7,
+      "total_r": -84.7,
+      "avg_r": -0.237,
+      "t": -3.21,
+      "max_dd_r": 85.6
+    }
+  },
+  "per_strategy": {
+    "EMA_Pullback_H4": {
+      "plain": {
+        "trades": 176,
+        "win_pct": 38.1,
+        "total_r": 21.2,
+        "avg_r": 0.12,
+        "t": 1.09,
+        "max_dd_r": 14.2
+      },
+      "ml": {
+        "trades": 47,
+        "win_pct": 48.9,
+        "total_r": 20.6,
+        "avg_r": 0.439,
+        "t": 1.98,
+        "max_dd_r": 8.4
+      }
+    },
+    "EMA_Pullback_M15": {
+      "plain": {
+        "trades": 1533,
+        "win_pct": 29.5,
+        "total_r": -346.4,
+        "avg_r": -0.226,
+        "t": -6.43,
+        "max_dd_r": 350.2
+      },
+      "ml": {
+        "trades": 231,
+        "win_pct": 26.8,
+        "total_r": -76.9,
+        "avg_r": -0.333,
+        "t": -3.83,
+        "max_dd_r": 75.9
+      }
+    },
+    "EMA_Trend_H1": {
+      "plain": {
+        "trades": 160,
+        "win_pct": 35.6,
+        "total_r": 4.3,
+        "avg_r": 0.027,
+        "t": 0.23,
+        "max_dd_r": 16.0
+      },
+      "ml": {
+        "trades": 47,
+        "win_pct": 40.4,
+        "total_r": 7.3,
+        "avg_r": 0.155,
+        "t": 0.71,
+        "max_dd_r": 6.5
+      }
+    },
+    "EMA_Trend_H4": {
+      "plain": {
+        "trades": 60,
+        "win_pct": 33.3,
+        "total_r": -0.8,
+        "avg_r": -0.013,
+        "t": -0.07,
+        "max_dd_r": 8.3
+      },
+      "ml": {
+        "trades": 15,
+        "win_pct": 26.7,
+        "total_r": -3.3,
+        "avg_r": -0.221,
+        "t": -0.62,
+        "max_dd_r": 6.2
+      }
+    },
+    "SMC_Sweep_H4": {
+      "plain": {
+        "trades": 11,
+        "win_pct": 27.3,
+        "total_r": -3.5,
+        "avg_r": -0.318,
+        "t": -0.85,
+        "max_dd_r": 6.1
+      },
+      "ml": {
+        "trades": 3,
+        "win_pct": 33.3,
+        "total_r": -0.1,
+        "avg_r": -0.024,
+        "t": -0.02,
+        "max_dd_r": 1.0
+      }
+    },
+    "SMC_Sweep_M15": {
+      "plain": {
+        "trades": 129,
+        "win_pct": 31.8,
+        "total_r": -19.4,
+        "avg_r": -0.15,
+        "t": -1.26,
+        "max_dd_r": 24.8
+      },
+      "ml": {
+        "trades": 15,
+        "win_pct": 20.0,
+        "total_r": -8.7,
+        "avg_r": -0.577,
+        "t": -2.01,
+        "max_dd_r": 7.6
+      }
+    }
+  },
+  "per_symbol": {
+    "XAUUSD": {
+      "plain": {
+        "trades": 684,
+        "win_pct": 34.4,
+        "total_r": 11.3,
+        "avg_r": 0.016,
+        "t": 0.3,
+        "max_dd_r": 34.1
+      },
+      "ml": {
+        "trades": 120,
+        "win_pct": 32.5,
+        "total_r": -4.9,
+        "avg_r": -0.041,
+        "t": -0.32,
+        "max_dd_r": 14.7
+      }
+    },
+    "EURUSD": {
+      "plain": {
+        "trades": 653,
+        "win_pct": 30.0,
+        "total_r": -110.9,
+        "avg_r": -0.17,
+        "t": -3.16,
+        "max_dd_r": 121.7
+      },
+      "ml": {
+        "trades": 80,
+        "win_pct": 30.0,
+        "total_r": -16.2,
+        "avg_r": -0.202,
+        "t": -1.31,
+        "max_dd_r": 19.9
+      }
+    },
+    "USDJPY": {
+      "plain": {
+        "trades": 732,
+        "win_pct": 28.7,
+        "total_r": -245.1,
+        "avg_r": -0.335,
+        "t": -6.67,
+        "max_dd_r": 259.4
+      },
+      "ml": {
+        "trades": 158,
+        "win_pct": 31.0,
+        "total_r": -40.0,
+        "avg_r": -0.253,
+        "t": -2.3,
+        "max_dd_r": 46.4
+      }
+    }
+  },
+  "beats_random_share": 0.641,
+  "random_median_total_r": -69.6,
+  "random_p95_total_r": -27.1,
+  "base_win_rate": {
+    "train": 0.344,
+    "test": 0.31
+  },
+  "settings": {
+    "sl_atr": 2.5,
+    "rr": 2.0,
+    "expiry_bars": 100,
+    "htf": "4h",
+    "active": [
+      "EMA_Pullback_H4",
+      "EMA_Pullback_M15",
+      "EMA_Trend_H1",
+      "EMA_Trend_H4",
+      "SMC_Sweep_H4",
+      "SMC_Sweep_M15"
+    ]
+  },
+  "features": [
+    "atr_pct",
+    "atr_ratio",
+    "hour",
+    "dow",
+    "trend_20_50",
+    "trend_50_200",
+    "dist_200",
+    "slope_50",
+    "rsi14",
+    "rsi2",
+    "ret1",
+    "ret5",
+    "ret20",
+    "bb_pos",
+    "bb_width",
+    "range_pos",
+    "body",
+    "upper_wick",
+    "lower_wick",
+    "strat_id",
+    "sym_id",
+    "tf_id",
+    "side",
+    "sl_atr"
+  ],
+  "data": "MT5 (HFM demo) bid candles with real spread"
+}

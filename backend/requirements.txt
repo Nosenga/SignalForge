@@ -10,3 +10,6 @@ websockets==13.0
 # Research only (ml_filter.py); the live app does not need these
 scikit-learn
 pandas
+
+# Tests only (python -m unittest discover -s tests)
+httpx

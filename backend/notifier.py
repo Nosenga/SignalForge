@@ -90,11 +90,15 @@ def _pct(fraction) -> str:
 
 
 def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "",
-                   tp1=None, fraction: float = 0.5) -> str:
-    icon = "🟢" if side == "BUY" else "🔴"
+                   tp1=None, fraction: float = 0.5, why: str = "", caution: str = "", why_source: str = "",
+                   news_note: str = "", held: bool = False) -> str:
+    icon = "⏸" if held else ("🟢" if side == "BUY" else "🔴")
     risk = abs(entry - sl)
     rr = abs(tp - entry) / risk if risk else 0
-    lines = [
+    lines = []
+    if held:
+        lines.append("<b>HELD BACK FOR NEWS: do not enter.</b> Shown for information only, not tracked.")
+    lines += [
         f"{icon} <b>{escape(side)} {escape(symbol)}</b> · {escape(timeframe)}",
         f"<code>Entry {entry}</code>",
         f"<code>SL    {sl}</code>",
@@ -109,8 +113,15 @@ def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: 
     else:
         lines += [f"<code>TP    {tp}</code>", f"RR 1:{rr:.1f} · {escape(strategy)}"]
     lines += [f"Candle closed {_local(bar_close)}"]
-    if reason:
+    if why:
+        label = "Why" if why_source in ("", "rules") else "Why (AI note, explains only)"
+        lines.append(f"💡 <b>{label}:</b> {escape(why)}")
+    elif reason:
         lines.append(f"<i>{escape(reason)}</i>")
+    if news_note:
+        lines.append(f"📰 {escape(news_note)}")
+    if caution and caution != news_note:
+        lines.append(f"⚠️ {escape(caution)}")
     lines.append("⚠️ Not guaranteed. Check the chart and spread before entering.")
     return "\n".join(lines)
 

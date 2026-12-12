@@ -19,6 +19,8 @@ from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, close
 from models import Signal, Strategy
 from strategies import ema_trend, smc
 import exits
+import explain
+import news
 import notifier
 
 log = logging.getLogger("signal_engine")
@@ -147,6 +149,8 @@ class SignalEngine:
         with self._lock:
             now = datetime.now(timezone.utc)
             self._new_alerts = []
+            if news.mode() != "off":
+                news.calendar.refresh(now)      # at most once an hour; never raises
             results = [
                 self._scan_symbol(db, symbol, interval, now)
                 for interval in self.intervals
@@ -318,7 +322,8 @@ class SignalEngine:
             result["smc"] = {"side": smc_ev.side, "strategy": smc_name, "entry": smc_ev.entry,
                              "sl": smc_ev.sl, "tp": smc_ev.tp, "reason": smc_ev.reason}
             if not stale:
-                result["smc"].update(self._store(db, symbol, interval, smc_ev, smc_name, provider, step))
+                result["smc"].update(self._store(db, symbol, interval, smc_ev, smc_name, provider, step,
+                                                 result.get("htf_trend")))
                 result["status"] = "signal"
 
         if not ev.side:
@@ -329,11 +334,16 @@ class SignalEngine:
         if stale:
             result["status"] = "no_signal"
             return result
-        result.update(self._store(db, symbol, interval, ev, name, provider, step))
+        result.update(self._store(db, symbol, interval, ev, name, provider, step, result.get("htf_trend")))
         return result
 
-    def _store(self, db: Session, symbol: str, interval: str, ev, name: str, provider: str, step: timedelta) -> dict:
-        """Save a signal for the candle that just closed (deduped). Returns {signal_id, new} or a note."""
+    def _store(self, db: Session, symbol: str, interval: str, ev, name: str, provider: str, step: timedelta,
+               htf_trend: Optional[str] = None) -> dict:
+        """Save a signal for the candle that just closed (deduped). Returns {signal_id, new} or a note.
+
+        New signals get a news check (news.py) and a plain-English explanation (explain.py). In
+        NEWS_GUARD=hold mode a signal inside a news window is saved as HELD: it is shown and
+        alerted as "don't enter", but never tracked. The explanation can't change the signal."""
         bar_close = ev.bar_time + step
         if not self.is_active(name):
             return {"note": f"{name} is not in ACTIVE_STRATEGIES, so the signal was not saved."}
@@ -354,6 +364,15 @@ class SignalEngine:
         if existing:
             return {"signal_id": existing.id, "new": False}
 
+        timeframe = ema_trend.TF_NAMES.get(interval, interval)
+        news_ctx = news.calendar.check(symbol, bar_close)
+        held = news_ctx["hold"]
+        why = explain.explainer.explain({
+            "symbol": symbol, "timeframe": timeframe, "strategy": name, "side": ev.side, "setup": ev.setup,
+            "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "tp1": scale.get("tp1"), "reason": ev.reason,
+            "indicators": ev.indicators, "htf_trend": htf_trend,
+        }, news_ctx)
+
         sig = Signal(
             strategy_id=strategy.id,
             symbol=symbol,
@@ -363,7 +382,7 @@ class SignalEngine:
             tp_price=ev.tp,
             entry_type="market",
             lot_size=settings.default_lot_size,
-            status="PENDING",
+            status="HELD" if held else "PENDING",
             timestamp=bar_close,
             raw_payload=json.dumps(dict({
                 "source": "signal_engine",
@@ -372,18 +391,28 @@ class SignalEngine:
                 "setup": ev.setup,
                 "indicators": ev.indicators,
                 "reason": ev.reason,
+                "news": {k: news_ctx[k] for k in ("status", "note", "blocking", "upcoming")},
+                "why": why["why"], "why_caution": why["caution"], "why_source": why["source"],
             }, **scale)),
         )
         db.add(sig)
         db.commit()
         db.refresh(sig)
-        log.info("New %s %s signal %s %s @ %s (SL %s, TP %s)", name, ev.side, symbol, interval, ev.entry, ev.sl, ev.tp)
+        log.info("New %s %s signal %s %s @ %s (SL %s, TP %s)%s", name, ev.side, symbol, interval, ev.entry, ev.sl,
+                 ev.tp, " HELD for news" if held else "")
         self._new_alerts.append({
-            "symbol": symbol, "timeframe": ema_trend.TF_NAMES.get(interval, interval), "strategy": name,
+            "symbol": symbol, "timeframe": timeframe, "strategy": name,
             "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
             "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
+            "why": why["why"], "caution": why["caution"], "why_source": why["source"],
+            "news_note": news_ctx["note"], "held": held,
         })
-        return {"signal_id": sig.id, "new": True}
+        out = {"signal_id": sig.id, "new": True, "why": why["why"], "why_source": why["source"]}
+        if news_ctx["note"]:
+            out["news"] = news_ctx["note"]
+        if held:
+            out["held"] = True
+        return out
 
     # -------------------------------------------------------------- backfill
     def backfill(self, days: Optional[int] = None) -> dict:
@@ -491,6 +520,8 @@ class SignalEngine:
             "risk_reward": ema_trend.RR,
             "auto_scan": settings.auto_scan,
             "telegram": notifier.enabled(),
+            "news": news.calendar.status(self.symbols),
+            "llm": explain.explainer.status(),
             "last_tracked": self.last_tracked,
             "last_scan_at": self.last_scan_at.isoformat() if self.last_scan_at else None,
             "next_scan_at": self.next_scan_at.isoformat() if self.next_scan_at else None,

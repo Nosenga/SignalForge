@@ -54,5 +54,22 @@ class Signal(Base):
         return self._payload().get("interval")
 
     @property
+    def why(self):
+        """Plain-English explanation (LLM or rule-based). Explains only; never changed the signal."""
+        return self._payload().get("why")
+
+    @property
+    def why_caution(self):
+        return self._payload().get("why_caution")
+
+    @property
+    def why_source(self):
+        return self._payload().get("why_source")
+
+    @property
+    def news_note(self):
+        return (self._payload().get("news") or {}).get("note")
+
+    @property
     def strategy_name(self) -> str:
         return self.strategy.name if self.strategy else ""

@@ -61,6 +61,7 @@ Signals are not guaranteed. Demo-test before trading real money.
 - `POST /api/scan`: run a scan now
 - `GET /api/backfill?days=21`: historical would-have signals with win/loss
 - `GET /api/engine/status`: provider, API usage, last scan per symbol and timeframe, next scan time
+- `GET /api/news`: high-impact events in the next 24h for the live symbols (ForexFactory, cached 1h)
 - `GET /`: dashboard
 
 ## Tests
@@ -141,3 +142,41 @@ Settings (`.env`):
 Why: in the study it won 59% of trades on 2024-2026 data (+0.23R per trade) against 49% for the
 plain 2R target (+0.38R). It earns less per trade than the plain target but wins more often. On
 true H4 data the gold setups lost a little in 2018 to early 2024 with every exit, so use a demo first.
+
+
+## News guard (free, no key)
+`news.py` reads ForexFactory's free weekly calendar (`nfs.faireconomy.media/ff_calendar_thisweek.json`),
+at most once an hour, and keeps a copy in `backend/news_cache.json` (gitignored).
+For each new signal it looks at high-impact events for the symbol's currencies:
+XAUUSD -> USD, USDJPY -> USD and JPY.
+
+- `NEWS_GUARD=hold` (default): if an event falls between `NEWS_AFTER_MINUTES` (30) before the signal
+  candle closed and `NEWS_BEFORE_MINUTES` (60) after it, the signal is saved as **HELD**. Telegram
+  says "held back, do not enter", the dashboard shows it under "Held back (news)", and it is never
+  tracked as WIN or LOSS.
+- `NEWS_GUARD=flag`: the signal goes out as normal with a news warning.
+- `NEWS_GUARD=off`: no calendar checks.
+- Events within `NEWS_LOOKAHEAD_HOURS` (12) after the signal are mentioned as a heads-up either way.
+- If the feed is down or rate-limited, signals still go out, with a note to check the calendar yourself.
+
+## Plain-English "why" (free LLM, optional)
+Each new signal gets a short explanation in Telegram and on the dashboard. Without a key it is
+built from the strategy's own numbers. With a free key, an LLM writes it instead. The LLM only
+explains: the strategy has already chosen the trade and its levels, and nothing it says can change,
+block or approve a signal. Replies that read like a trade call ("don't take this") are thrown away.
+If the provider is down, slow, rate-limited or the daily cap (`LLM_MAX_CALLS_PER_DAY`, 40) is used,
+the rule-based text is used.
+
+Free Gemini key (no card):
+1. Go to https://aistudio.google.com/apikey and sign in with a Google account.
+2. Click **Create API key** (accept the terms; let it create a project if it asks). Don't set up billing.
+3. Copy the key and put it in `backend/.env` only:
+   ```
+   LLM_PROVIDER=gemini
+   LLM_API_KEY=your-key-here
+   ```
+4. Restart the server. The dashboard header shows "Explanations: gemini".
+
+Alternatives, also free without a card: Groq (https://console.groq.com/keys, `LLM_PROVIDER=groq`)
+or OpenRouter (https://openrouter.ai/keys, `LLM_PROVIDER=openrouter`, `:free` models).
+`LLM_MODEL` overrides the default model if a provider retires one.

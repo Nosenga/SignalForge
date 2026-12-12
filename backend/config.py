@@ -55,6 +55,23 @@ class Settings(BaseSettings):
     scale_out_r: float = 1.0                 # TP1 = this many times the stop distance
     scale_out_fraction: float = 0.5          # share of the position closed at TP1
 
+    # --- News guard (free ForexFactory calendar, news.py) ----------------------
+    # hold = signals inside the news window are saved as HELD (not tracked, Telegram says don't enter)
+    # flag = they go out as normal with a news warning; off = no calendar checks
+    news_guard: str = "hold"
+    news_impacts: str = "High"               # comma separated: High, Medium, Low
+    news_before_minutes: int = 60            # window starts this long before an event...
+    news_after_minutes: int = 30             # ...and ends this long after it
+    news_lookahead_hours: float = 12         # also mention events coming up within this many hours
+
+    # --- Signal explanations (free hosted LLM, explain.py) ---------------------
+    # The LLM only explains signals; it never picks, changes or blocks one.
+    llm_provider: str = "off"                # gemini | groq | openrouter | off (rule-based text only)
+    llm_api_key: str = ""                    # set LLM_API_KEY in .env, never anywhere else
+    llm_model: str = ""                      # blank = a sensible free default for the provider
+    llm_timeout_seconds: float = 15
+    llm_max_calls_per_day: int = 40          # stays well under free-tier daily limits
+
     class Config:
         env_file = ".env"
 

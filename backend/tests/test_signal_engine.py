@@ -9,24 +9,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-# Isolated settings: temp database, no auto-scan, no real API key.
-_tmp = tempfile.mkdtemp()
-os.environ.update({
-    "DATABASE_URL": f"sqlite:///{os.path.join(_tmp, 'test.db')}",
-    "AUTO_SCAN": "false",
-    "TWELVEDATA_API_KEY": "",
-    "FALLBACK_PROVIDER": "",
-    "OANDA_API_TOKEN": "",
-    "SIGNAL_SYMBOLS": "XAUUSD,EURUSD,USDJPY",   # the tests still cover EURUSD (off by default live)
-    "SIGNAL_INTERVALS": "1h,15min",
-    "SKIP_WEEKEND_BARS": "false",
-    "HTF_FILTER": "false",
-    "ACTIVE_STRATEGIES": "",
-    "SL_ATR_MULT": "1.5",
-    "TELEGRAM_BOT_TOKEN": "",
-    "TELEGRAM_CHAT_ID": "",
-    "SIGNAL_EXPIRY_BARS": "100",
-})
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _testenv  # noqa: E402,F401  (isolated settings; must load before config)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from indicators import atr, ema, rsi  # noqa: E402

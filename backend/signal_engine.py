@@ -18,8 +18,10 @@ from config import settings
 from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
 from models import Signal, Strategy
 from strategies import ema_trend, smc
+from positioning import positioning
 import exits
 import explain
+import insight
 import news
 import notifier
 
@@ -78,6 +80,7 @@ class SignalEngine:
         self.last_results: Dict[str, dict] = {}
         self.last_tracked: List[dict] = []
         self._new_alerts: List[dict] = []
+        self._pending: list = []
         self.last_scan_at: Optional[datetime] = None
         self.next_scan_at: Optional[datetime] = None
 
@@ -149,6 +152,7 @@ class SignalEngine:
         with self._lock:
             now = datetime.now(timezone.utc)
             self._new_alerts = []
+            self._pending = []
             if news.mode() != "off":
                 news.calendar.refresh(now)      # at most once an hour; never raises
             results = [
@@ -156,6 +160,7 @@ class SignalEngine:
                 for interval in self.intervals
                 for symbol in self.symbols
             ]
+            self._enrich(db, results, now)
             self.last_scan_at = now
             self.last_results = {f"{r['symbol']}|{r['interval']}": r for r in results}
             tracked = self.track_open(db, now)
@@ -163,6 +168,40 @@ class SignalEngine:
                 self.last_tracked = tracked
             self._send_alerts(self._new_alerts, tracked)
             return results
+
+    # ------------------------------------------------------- verdict + why
+    def _enrich(self, db: Session, results: List[dict], now: datetime) -> None:
+        """After every symbol/timeframe is scanned: add the insight verdict and the explanation to each new
+        signal. Runs after saving, so neither can change, hold or block a signal. Never raises."""
+        if not self._pending:
+            return
+        positioning.refresh({p[0]["symbol"] for p in self._pending}, now)
+        for alert, sig_id, sig_in, news_ctx, interval in self._pending:
+            symbol = alert["symbol"]
+            try:
+                same = [r for r in results if r["symbol"] == symbol and r.get("status") != "error"]
+                trends = {r["timeframe"]: r.get("trend") for r in same}
+                fired = [{"strategy": r["strategy"], "side": r["side"]} for r in same
+                         if r.get("side") and r.get("strategy") and r.get("status") == "signal"]
+                fired += [{"strategy": r["smc"]["strategy"], "side": r["smc"]["side"]} for r in same
+                          if r.get("smc") and r["smc"].get("signal_id")]
+                v = insight.verdict(sig_in, trends, fired, news_ctx, positioning.for_symbol(symbol, now))
+            except Exception:
+                log.exception("Verdict failed for %s", symbol)
+                v = None
+            why = explain.explainer.explain(dict(sig_in, insight=[f["text"] for f in v["factors"]] if v else []),
+                                            news_ctx)
+            sig = db.get(Signal, sig_id)
+            if sig is not None:
+                payload = sig._payload()
+                payload.update({"why": why["why"], "why_caution": why["caution"], "why_source": why["source"]})
+                if v:
+                    payload["verdict"] = v
+                sig.raw_payload = json.dumps(payload)
+            alert.update(why=why["why"], caution=why["caution"], why_source=why["source"],
+                         verdict=insight.one_line(v) if v else "",
+                         verdict_factors=[f"{f['name']}: {f['text']}" for f in v["factors"]] if v else [])
+        db.commit()
 
     # ------------------------------------------------------------ alerts
     def _send_alerts(self, new_signals: List[dict], tracked: List[dict]) -> None:
@@ -255,6 +294,29 @@ class SignalEngine:
             out.append(g)
         out.sort(key=lambda g: (g["strategy"] == "ALL", g["strategy"]))
         return {"open": open_count, "summary": out}
+
+    def verdict_stats(self, db: Session) -> dict:
+        """How signals did, grouped by their insight verdict. Only tracked (not HELD) signals count."""
+        groups: Dict[str, dict] = {}
+        for sig in db.query(Signal).filter(Signal.status.in_(("WIN", "LOSS", "EXPIRED"))).all():
+            label = (sig._payload().get("verdict") or {}).get("label")
+            if not label:
+                continue
+            g = groups.setdefault(label, {"verdict": label, "signals": 0, "wins": 0, "losses": 0, "net_r": 0.0})
+            g["signals"] += 1
+            g["wins"] += sig.status == "WIN"
+            g["losses"] += sig.status == "LOSS"
+            g["net_r"] += sig.result_r or 0.0
+        order = {"Supportive": 0, "Mixed": 1, "Cautious": 2}
+        out = []
+        for g in sorted(groups.values(), key=lambda g: order.get(g["verdict"], 9)):
+            decided = g["wins"] + g["losses"]
+            g["win_rate"] = round(100 * g["wins"] / decided, 1) if decided else None
+            g["net_r"] = round(g["net_r"], 1)
+            g["avg_r"] = round(g["net_r"] / g["signals"], 2) if g["signals"] else None
+            out.append(g)
+        return {"groups": out, "note": "Advisory only. Trust the verdict only if Supportive clearly beats "
+                                       "Cautious over many signals (50+ each); a few weeks is a small sample."}
 
     def _get_strategy(self, db: Session, name: str) -> Strategy:
         s = db.query(Strategy).filter(Strategy.name == name).first()
@@ -367,11 +429,12 @@ class SignalEngine:
         timeframe = ema_trend.TF_NAMES.get(interval, interval)
         news_ctx = news.calendar.check(symbol, bar_close)
         held = news_ctx["hold"]
-        why = explain.explainer.explain({
+        sig_in = {
             "symbol": symbol, "timeframe": timeframe, "strategy": name, "side": ev.side, "setup": ev.setup,
             "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "tp1": scale.get("tp1"), "reason": ev.reason,
             "indicators": ev.indicators, "htf_trend": htf_trend,
-        }, news_ctx)
+        }
+        why = explain.rule_based(sig_in, news_ctx)       # replaced by _enrich once the scan is complete
 
         sig = Signal(
             strategy_id=strategy.id,
@@ -400,14 +463,16 @@ class SignalEngine:
         db.refresh(sig)
         log.info("New %s %s signal %s %s @ %s (SL %s, TP %s)%s", name, ev.side, symbol, interval, ev.entry, ev.sl,
                  ev.tp, " HELD for news" if held else "")
-        self._new_alerts.append({
+        alert = {
             "symbol": symbol, "timeframe": timeframe, "strategy": name,
             "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
             "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
             "why": why["why"], "caution": why["caution"], "why_source": why["source"],
             "news_note": news_ctx["note"], "held": held,
-        })
-        out = {"signal_id": sig.id, "new": True, "why": why["why"], "why_source": why["source"]}
+        }
+        self._new_alerts.append(alert)
+        self._pending.append((alert, sig.id, sig_in, news_ctx, interval))
+        out = {"signal_id": sig.id, "new": True}
         if news_ctx["note"]:
             out["news"] = news_ctx["note"]
         if held:
@@ -522,6 +587,7 @@ class SignalEngine:
             "telegram": notifier.enabled(),
             "news": news.calendar.status(self.symbols),
             "llm": explain.explainer.status(),
+            "positioning": positioning.status(),
             "last_tracked": self.last_tracked,
             "last_scan_at": self.last_scan_at.isoformat() if self.last_scan_at else None,
             "next_scan_at": self.next_scan_at.isoformat() if self.next_scan_at else None,

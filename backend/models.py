@@ -67,6 +67,19 @@ class Signal(Base):
         return self._payload().get("why_source")
 
     @property
+    def verdict(self):
+        """Advisory insight verdict (Supportive / Mixed / Cautious). Never changed the signal."""
+        return (self._payload().get("verdict") or {}).get("label")
+
+    @property
+    def verdict_score(self):
+        return (self._payload().get("verdict") or {}).get("score")
+
+    @property
+    def verdict_factors(self):
+        return [f"{f['name']}: {f['text']}" for f in (self._payload().get("verdict") or {}).get("factors", [])]
+
+    @property
     def news_note(self):
         return (self._payload().get("news") or {}).get("note")
 

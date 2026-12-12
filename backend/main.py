@@ -182,6 +182,11 @@ def signal_stats(db: Session = Depends(get_db)):
     """Live results of auto-tracked signals (WIN / LOSS / EXPIRED) per strategy."""
     return signal_engine.live_stats(db)
 
+@app.get("/api/signals/verdict-stats")
+def verdict_stats(db: Session = Depends(get_db)):
+    """Closed signals grouped by their advisory insight verdict, to see whether it is worth anything."""
+    return signal_engine.verdict_stats(db)
+
 @app.post("/api/telegram/test")
 async def telegram_test():
     """Send a test message to your Telegram chat."""

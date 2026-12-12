@@ -26,5 +26,8 @@ os.environ.update({
     "LLM_PROVIDER": "off",
     "LLM_API_KEY": "",
     "LLM_MODEL": "",
+    "COT_DATA": "false",          # no CFTC calls in tests (positioning tests fake the data)
+    "MYFXBOOK_EMAIL": "",
+    "MYFXBOOK_PASSWORD": "",
 })
 TMP_DIR = _tmp

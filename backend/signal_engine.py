@@ -160,6 +160,7 @@ class SignalEngine:
                 for interval in self.intervals
                 for symbol in self.symbols
             ]
+            positioning.refresh(self.symbols, now)   # COT at most every 12h, sentiment hourly; never raises
             self._enrich(db, results, now)
             self.retire_unscanned(db, now)
             self.last_scan_at = now
@@ -176,7 +177,6 @@ class SignalEngine:
         signal. Runs after saving, so neither can change, hold or block a signal. Never raises."""
         if not self._pending:
             return
-        positioning.refresh({p[0]["symbol"] for p in self._pending}, now)
         for alert, sig_id, sig_in, news_ctx, interval in self._pending:
             symbol = alert["symbol"]
             try:

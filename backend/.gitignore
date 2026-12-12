@@ -6,3 +6,4 @@ research_data/
 ml_state/
 news_cache.json
 positioning_cache.json
+hub_state.json

@@ -16,6 +16,7 @@ from config import settings
 
 log = logging.getLogger("notifier")
 API = "https://api.telegram.org"
+TAG = "📡 <b>SignalForge</b>"   # every message starts with this, so the shared Forge Hub chat stays readable
 
 
 def enabled() -> bool:
@@ -50,7 +51,7 @@ def send(text: str) -> bool:
     try:
         _call("sendMessage", {
             "chat_id": settings.telegram_chat_id,
-            "text": text,
+            "text": f"{TAG} · {text}",
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         })

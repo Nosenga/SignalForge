@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""             # from @BotFather; blank = alerts off
     telegram_chat_id: str = ""               # your chat id (GET /api/telegram/chats helps find it)
     telegram_notify_results: bool = True     # also message WIN / LOSS / EXPIRED
+    forge_hub_key: str = ""                  # shared with ForgeHub/.env; blank = the /api/hub routes are off
     display_utc_offset_hours: float = 2.0    # times in alerts (South Africa = UTC+2)
     signal_expiry_bars: int = 100            # a live signal expires after this many candles of its timeframe
 

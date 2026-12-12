@@ -16,6 +16,7 @@ from models import Strategy, Signal
 from schemas import WebhookPayload, SignalOut, StrategyOut
 from config import settings
 from signal_engine import engine as signal_engine, DISCLAIMER
+import hub_api
 
 Base.metadata.create_all(bind=engine)
 
@@ -34,13 +35,16 @@ def _run_scan():
 
 
 async def _auto_scan_loop():
-    """Scan once at startup, then shortly after every candle closes."""
-    if signal_engine.is_configured():
+    """Scan once at startup, then shortly after every candle closes (unless paused from the Forge Hub)."""
+    if signal_engine.is_configured() and not hub_api.is_paused():
         await asyncio.to_thread(_run_scan)
     while True:
         run_at = signal_engine.next_bar_close() + timedelta(seconds=settings.scan_delay_seconds)
         signal_engine.next_scan_at = run_at
         await asyncio.sleep(max(1.0, (run_at - datetime.now(timezone.utc)).total_seconds()))
+        if hub_api.is_paused():
+            log.info("Auto-scan skipped: paused from the Forge Hub (/resume signal to restart)")
+            continue
         if not signal_engine.is_configured():
             log.warning("Auto-scan skipped: no market data API key set in .env")
             continue
@@ -66,6 +70,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="SignalForge (TradeForge)", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(hub_api.router)
 
 app.add_middleware(
     CORSMiddleware,

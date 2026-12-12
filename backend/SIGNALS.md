@@ -61,6 +61,7 @@ Signals are not guaranteed. Demo-test before trading real money.
 - `POST /api/scan`: run a scan now
 - `GET /api/backfill?days=21`: historical would-have signals with win/loss
 - `GET /api/engine/status`: provider, API usage, last scan per symbol and timeframe, next scan time
+- `GET /api/signals/verdict-stats`: closed signals grouped by insight verdict (is the verdict worth anything?)
 - `GET /api/news`: high-impact events in the next 24h for the live symbols (ForexFactory, cached 1h)
 - `GET /`: dashboard
 
@@ -180,3 +181,23 @@ Free Gemini key (no card):
 Alternatives, also free without a card: Groq (https://console.groq.com/keys, `LLM_PROVIDER=groq`)
 or OpenRouter (https://openrouter.ai/keys, `LLM_PROVIDER=openrouter`, `:free` models).
 `LLM_MODEL` overrides the default model if a provider retires one.
+
+## Insight verdict (advisory)
+Every new signal gets a verdict, **Supportive**, **Mixed** or **Cautious**, from `insight.py`. Each check
+scores +1, 0 or -1:
+- **Timeframes**: do the H4, H1 and M15 trends agree with the signal?
+- **Other setups**: did another strategy fire on the same symbol, and which way?
+- **News**: high-impact news inside the window counts against.
+- **Funds (COT)**: CFTC's free weekly Commitments of Traders report (`positioning.py`). Are large
+  speculators positioned the same way and adding? Gold uses gold futures; USDJPY uses yen futures
+  (funds long yen = against a USDJPY BUY). A position in the top 10% of its one-year range counts
+  against (crowded). Updated weekly, fetched at most every 12 hours, no account needed.
+- **Retail crowd** (optional): Myfxbook's community outlook, read contrarian (most retail traders on
+  your side = warning). Needs a free Myfxbook account (no card): put `MYFXBOOK_EMAIL` and
+  `MYFXBOOK_PASSWORD` in `backend/.env`, ideally with a password you use nowhere else.
+
+Score 2 or more = Supportive, -1 or less = Cautious. The label is rule-based; the LLM only gets the
+checks as context for its wording. The verdict is worked out after the signal is saved, so it can't
+change, hold or block it. It is stored with each signal, and the Live results panel shows wins and
+losses per verdict. Treat it as untested until Supportive clearly beats Cautious over 50+ signals each.
+Trading "gurus" and tips are deliberately left out: their calls aren't tracked and can't be checked.

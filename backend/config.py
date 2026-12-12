@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 15
     llm_max_calls_per_day: int = 40          # stays well under free-tier daily limits
 
+    # --- Retail sentiment for the insight verdict (optional, free Myfxbook account) ---
+    # CFTC COT positioning needs no account. Blank = sentiment is skipped.
+    cot_data: bool = True                    # CFTC weekly positioning (free, no account)
+    myfxbook_email: str = ""
+    myfxbook_password: str = ""
+
     class Config:
         env_file = ".env"
 

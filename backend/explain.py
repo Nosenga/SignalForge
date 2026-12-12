@@ -44,7 +44,8 @@ SYSTEM_PROMPT = (
     "Reply in exactly two lines:\n"
     "WHY: one or two short sentences (max 45 words) on what the chart rules saw.\n"
     "CAUTION: one short sentence (max 30 words) on risks to keep in mind, such as news listed in the data, "
-    "a wide stop, or trading against a recent move. Write CAUTION: none if nothing stands out."
+    "context_checks that go against the signal, a wide stop, or trading against a recent move. "
+    "Write CAUTION: none if nothing stands out."
 )
 
 # Phrases that would turn an explanation into a trade call. If the model writes one, its text is dropped.
@@ -91,6 +92,8 @@ def rule_based(sig: dict, news_ctx: Optional[dict] = None) -> dict:
 def _prompt(sig: dict, news_ctx: Optional[dict]) -> str:
     data = {k: sig.get(k) for k in ("symbol", "timeframe", "strategy", "side", "entry", "sl", "tp", "tp1",
                                      "reason", "indicators", "htf_trend") if sig.get(k) is not None}
+    if sig.get("insight"):
+        data["context_checks"] = sig["insight"]     # trend agreement, positioning etc. (already decided by rules)
     data["setup_description"] = SETUP_TEXT[_setup(sig)]
     if news_ctx and news_ctx.get("status") != "off":
         data["news"] = {"status": news_ctx.get("status"), "note": news_ctx.get("note"),

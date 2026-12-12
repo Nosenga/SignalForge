@@ -240,6 +240,14 @@ def _fetch_history(intervals: str, bars: int):
                 break
     return {"saved": saved, "errors": errors}
 
+@app.get("/api/news")
+async def upcoming_news():
+    """High-impact events in the next 24h for the live symbols' currencies (ForexFactory, cached 1h)."""
+    import news
+    if news.mode() != "off":
+        await asyncio.to_thread(news.calendar.refresh)
+    return news.calendar.status(signal_engine.symbols)
+
 @app.get("/api/engine/status")
 def engine_status():
     """Provider, API usage, last scan per symbol (trend, indicators) and next scheduled scan."""

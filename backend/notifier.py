@@ -85,26 +85,56 @@ def _local(t: datetime) -> str:
     return local.strftime("%d %b %H:%M") + f" (UTC{sign}{abs(off):g})"
 
 
-def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "") -> str:
-    icon = "🟢" if side == "BUY" else "🔴"
-    rr = abs(tp - entry) / abs(entry - sl) if entry != sl else 0
-    lines = [
+def _pct(fraction) -> str:
+    return "half" if abs(fraction - 0.5) < 1e-9 else f"{fraction * 100:g}%"
+
+
+def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "",
+                   tp1=None, fraction: float = 0.5, why: str = "", caution: str = "", why_source: str = "",
+                   news_note: str = "", held: bool = False) -> str:
+    icon = "⏸" if held else ("🟢" if side == "BUY" else "🔴")
+    risk = abs(entry - sl)
+    rr = abs(tp - entry) / risk if risk else 0
+    lines = []
+    if held:
+        lines.append("<b>HELD BACK FOR NEWS: do not enter.</b> Shown for information only, not tracked.")
+    lines += [
         f"{icon} <b>{escape(side)} {escape(symbol)}</b> · {escape(timeframe)}",
         f"<code>Entry {entry}</code>",
         f"<code>SL    {sl}</code>",
-        f"<code>TP    {tp}</code>",
-        f"RR 1:{rr:.1f} · {escape(strategy)}",
-        f"Candle closed {_local(bar_close)}",
     ]
-    if reason:
+    if tp1 is not None:
+        r1 = abs(tp1 - entry) / risk if risk else 0
+        lines += [
+            f"<code>TP1   {tp1}</code>  close {_pct(fraction)} ({r1:.1f}R), then move SL to entry",
+            f"<code>TP2   {tp}</code>  the rest ({rr:.1f}R)",
+            f"{escape(strategy)}",
+        ]
+    else:
+        lines += [f"<code>TP    {tp}</code>", f"RR 1:{rr:.1f} · {escape(strategy)}"]
+    lines += [f"Candle closed {_local(bar_close)}"]
+    if why:
+        label = "Why" if why_source in ("", "rules") else "Why (AI note, explains only)"
+        lines.append(f"💡 <b>{label}:</b> {escape(why)}")
+    elif reason:
         lines.append(f"<i>{escape(reason)}</i>")
+    if news_note:
+        lines.append(f"📰 {escape(news_note)}")
+    if caution and caution != news_note:
+        lines.append(f"⚠️ {escape(caution)}")
     lines.append("⚠️ Not guaranteed. Check the chart and spread before entering.")
     return "\n".join(lines)
 
 
-def result_message(symbol, timeframe, strategy, side, result, entry, exit_price, r_multiple) -> str:
+def tp1_message(symbol, timeframe, strategy, side, entry, tp1, fraction: float = 0.5) -> str:
+    return (f"🎯 <b>TP1 hit</b> · {escape(side)} {escape(symbol)} {escape(timeframe)}\n"
+            f"Close {_pct(fraction)} at <code>{tp1}</code> and move the stop on the rest to entry "
+            f"<code>{entry}</code>.\n{escape(strategy)}")
+
+
+def result_message(symbol, timeframe, strategy, side, result, entry, exit_price, r_multiple, detail: str = "") -> str:
     icon = {"WIN": "✅", "LOSS": "❌", "EXPIRED": "⌛"}.get(result, "•")
-    what = {"WIN": "hit TP", "LOSS": "hit SL", "EXPIRED": "expired without hitting TP or SL"}.get(result, result)
-    r = f"{r_multiple:+.1f}R" if result != "EXPIRED" else "0R"
-    return (f"{icon} <b>{escape(result)}</b> · {escape(side)} {escape(symbol)} {escape(timeframe)} {what}\n"
+    what = detail or {"WIN": "hit TP", "LOSS": "hit SL", "EXPIRED": "expired without hitting TP or SL"}.get(result, result)
+    r = f"{r_multiple:+.1f}R"
+    return (f"{icon} <b>{escape(result)}</b> · {escape(side)} {escape(symbol)} {escape(timeframe)} {escape(what)}\n"
             f"<code>Entry {entry} → {exit_price}</code> · {r}\n{escape(strategy)}")

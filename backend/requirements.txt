@@ -6,3 +6,10 @@ pydantic-settings>=2.5
 python-dotenv==1.0.1
 websockets==13.0
 # Market data uses only the Python standard library (urllib), no extra packages needed.
+
+# Research only (ml_filter.py); the live app does not need these
+scikit-learn
+pandas
+
+# Tests only (python -m unittest discover -s tests)
+httpx

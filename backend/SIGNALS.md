@@ -12,7 +12,8 @@
    ```
 4. Open http://127.0.0.1:8000/ for the dashboard (API docs at /docs).
 
-The server scans XAUUSD, EURUSD and USDJPY on H1 and M15 once at startup and then about
+The server scans XAUUSD and USDJPY (EURUSD is off by default since Dec 12, 2026: it lost money
+in `reports/scale_out_study.md`; add it to `SIGNAL_SYMBOLS` to bring it back) once at startup and then about
 90 seconds after every candle closes. "Scan now" on the dashboard runs it on demand (cached,
 so it doesn't waste API credits). Usage: 3 symbols x (6 H4 + 24 H1 + 96 M15) = about 378 of the
 free 800 calls/day. Each server restart costs up to 9 more.
@@ -60,6 +61,7 @@ Signals are not guaranteed. Demo-test before trading real money.
 - `POST /api/scan`: run a scan now
 - `GET /api/backfill?days=21`: historical would-have signals with win/loss
 - `GET /api/engine/status`: provider, API usage, last scan per symbol and timeframe, next scan time
+- `GET /api/news`: high-impact events in the next 24h for the live symbols (ForexFactory, cached 1h)
 - `GET /`: dashboard
 
 ## Tests
@@ -120,3 +122,61 @@ fetched, so this costs no extra API calls:
 The **Live results** panel shows win rate and net R per setup from these real signals.
 "Mark closed" is still there for signals you closed yourself; those aren't counted.
 Results use mid prices from the data provider, so your broker's fills and spread will differ a bit.
+
+## Scale-out exit: half at TP1, stop to entry, rest to TP2
+Gold H4 signals now carry two targets (from `reports/target_study.md`):
+- **TP1** = 1R: close half, then move the stop on the other half to your entry price.
+- **TP2** = the normal TP (2R): close the rest.
+
+The Telegram alert lists both, and a separate "🎯 TP1 hit" message tells you when to close half
+and move the stop (sent even if result messages are off). Results are scored the same way:
+TP2 = **+1.5R**, TP1 then back to entry = **+0.5R** (a WIN), SL before TP1 = -1R. The stop moves
+to entry from the candle after the one that reached TP1. Signals saved before this change keep
+their single TP.
+
+Settings (`.env`):
+- `SCALE_OUT=XAUUSD:4h`: where it applies (comma-separated `SYMBOL:interval`, `all`, or blank = off)
+- `SCALE_OUT_R=1.0`: TP1 distance in R
+- `SCALE_OUT_FRACTION=0.5`: share closed at TP1
+
+Why: in the study it won 59% of trades on 2024-2026 data (+0.23R per trade) against 49% for the
+plain 2R target (+0.38R). It earns less per trade than the plain target but wins more often. On
+true H4 data the gold setups lost a little in 2018 to early 2024 with every exit, so use a demo first.
+
+
+## News guard (free, no key)
+`news.py` reads ForexFactory's free weekly calendar (`nfs.faireconomy.media/ff_calendar_thisweek.json`),
+at most once an hour, and keeps a copy in `backend/news_cache.json` (gitignored).
+For each new signal it looks at high-impact events for the symbol's currencies:
+XAUUSD -> USD, USDJPY -> USD and JPY.
+
+- `NEWS_GUARD=hold` (default): if an event falls between `NEWS_AFTER_MINUTES` (30) before the signal
+  candle closed and `NEWS_BEFORE_MINUTES` (60) after it, the signal is saved as **HELD**. Telegram
+  says "held back, do not enter", the dashboard shows it under "Held back (news)", and it is never
+  tracked as WIN or LOSS.
+- `NEWS_GUARD=flag`: the signal goes out as normal with a news warning.
+- `NEWS_GUARD=off`: no calendar checks.
+- Events within `NEWS_LOOKAHEAD_HOURS` (12) after the signal are mentioned as a heads-up either way.
+- If the feed is down or rate-limited, signals still go out, with a note to check the calendar yourself.
+
+## Plain-English "why" (free LLM, optional)
+Each new signal gets a short explanation in Telegram and on the dashboard. Without a key it is
+built from the strategy's own numbers. With a free key, an LLM writes it instead. The LLM only
+explains: the strategy has already chosen the trade and its levels, and nothing it says can change,
+block or approve a signal. Replies that read like a trade call ("don't take this") are thrown away.
+If the provider is down, slow, rate-limited or the daily cap (`LLM_MAX_CALLS_PER_DAY`, 40) is used,
+the rule-based text is used.
+
+Free Gemini key (no card):
+1. Go to https://aistudio.google.com/apikey and sign in with a Google account.
+2. Click **Create API key** (accept the terms; let it create a project if it asks). Don't set up billing.
+3. Copy the key and put it in `backend/.env` only:
+   ```
+   LLM_PROVIDER=gemini
+   LLM_API_KEY=your-key-here
+   ```
+4. Restart the server. The dashboard header shows "Explanations: gemini".
+
+Alternatives, also free without a card: Groq (https://console.groq.com/keys, `LLM_PROVIDER=groq`)
+or OpenRouter (https://openrouter.ai/keys, `LLM_PROVIDER=openrouter`, `:free` models).
+`LLM_MODEL` overrides the default model if a provider retires one.

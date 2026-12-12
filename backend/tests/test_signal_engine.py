@@ -9,23 +9,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-# Isolated settings: temp database, no auto-scan, no real API key.
-_tmp = tempfile.mkdtemp()
-os.environ.update({
-    "DATABASE_URL": f"sqlite:///{os.path.join(_tmp, 'test.db')}",
-    "AUTO_SCAN": "false",
-    "TWELVEDATA_API_KEY": "",
-    "FALLBACK_PROVIDER": "",
-    "OANDA_API_TOKEN": "",
-    "SIGNAL_INTERVALS": "1h,15min",
-    "SKIP_WEEKEND_BARS": "false",
-    "HTF_FILTER": "false",
-    "ACTIVE_STRATEGIES": "",
-    "SL_ATR_MULT": "1.5",
-    "TELEGRAM_BOT_TOKEN": "",
-    "TELEGRAM_CHAT_ID": "",
-    "SIGNAL_EXPIRY_BARS": "100",
-})
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _testenv  # noqa: E402,F401  (isolated settings; must load before config)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from indicators import atr, ema, rsi  # noqa: E402
@@ -420,14 +405,15 @@ class TrackingTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
-    def _signal(self, side="BUY", entry=100.0, sl=98.0, tp=104.0):
+    def _signal(self, side="BUY", entry=100.0, sl=98.0, tp=104.0, tp1=None):
         import json as _json
         from models import Signal, Strategy
         st = Strategy(name="EMA_Trend_H1", is_active=True)
         self.db.add(st); self.db.commit()
         sig = Signal(strategy_id=st.id, symbol="EURUSD", side=side, entry_price=entry, sl_price=sl, tp_price=tp,
                      status="PENDING", timestamp=self.t0,
-                     raw_payload=_json.dumps({"source": "signal_engine", "interval": "1h"}))
+                     raw_payload=_json.dumps(dict({"source": "signal_engine", "interval": "1h"},
+                                                  **({"tp1": tp1, "scale_out_fraction": 0.5} if tp1 else {}))))
         self.db.add(sig); self.db.commit()
         return sig
 
@@ -493,6 +479,75 @@ class TrackingTests(unittest.TestCase):
         self.assertIn("SELL XAUUSD", texts[0]); self.assertIn("3797.54", texts[0]); self.assertIn("Not guaranteed", texts[0])
         self.assertIn("UTC+2", texts[0])
         self.assertIn("WIN", texts[1]); self.assertIn("+2.0R", texts[1])
+
+    # ---- scale-out: half at TP1 (1R), stop to entry, rest to TP2 (2R)
+    def test_scale_out_tp1_then_breakeven(self):
+        sig = self._signal(tp1=102.0)
+        self._cache([(99, 102.5)])                                    # reaches TP1
+        up = self.eng.track_open(self.db)
+        self.assertEqual((up[0]["result"], up[0]["exit"], up[0]["r"]), ("TP1", 102.0, 0.5))
+        self.db.refresh(sig)
+        self.assertEqual(sig.status, "PENDING")
+        self.assertEqual(self.eng.track_open(self.db), [])            # TP1 is reported only once
+        self._cache([(99, 102.5), (99.9, 101)])                       # back to entry
+        up = self.eng.track_open(self.db)
+        self.assertEqual((up[0]["result"], up[0]["r"], up[0]["exit"]), ("WIN", 0.5, 100.0))
+        self.db.refresh(sig)
+        self.assertEqual((sig.status, sig.result_r, sig.tp1_price), ("WIN", 0.5, 102.0))
+
+    def test_scale_out_tp2(self):
+        self._signal(tp1=102.0)
+        self._cache([(99, 102.5), (101, 104.5)])
+        up = self.eng.track_open(self.db)
+        self.assertEqual([(u["result"], u["r"]) for u in up], [("WIN", 1.5)])
+
+    def test_scale_out_stop_before_tp1_is_full_loss(self):
+        self._signal(tp1=102.0)
+        self._cache([(97.5, 101.9)])
+        self.assertEqual(self.eng.track_open(self.db)[0]["r"], -1.0)
+
+    def test_scale_out_entry_dip_in_tp1_candle_does_not_count(self):
+        self._signal(tp1=102.0)
+        self._cache([(99.5, 102.5), (100.5, 103)])                    # dips below entry only in the TP1 candle
+        self.assertEqual(self.eng.track_open(self.db)[0]["result"], "TP1")
+
+    def test_scale_out_sell_then_breakeven(self):
+        self._signal(side="SELL", entry=100, sl=102, tp=96, tp1=98)
+        self._cache([(97.9, 101), (99, 101)])                        # TP1, then back up through entry
+        up = self.eng.track_open(self.db)
+        self.assertEqual([(u["result"], u["r"]) for u in up], [("WIN", 0.5)])
+
+    def test_scale_out_expiry_scores_banked_half_plus_rest(self):
+        import exits
+        cs = [Candle(self.t0 + H * k, o, hi, lo, c) for k, (o, hi, lo, c) in
+              enumerate([(100, 102.5, 99.5, 101.5), (101.5, 102, 100.5, 101.0)])]
+        out = exits.score(cs, "BUY", 100.0, 98.0, 104.0, 102.0, 0.5, expiry=2)
+        self.assertEqual((out["result"], out["r"]), ("EXPIRED", 0.75))       # 0.5 x 1R + 0.5 x 0.5R
+
+    def test_scale_out_alerts(self):
+        import notifier
+        from config import settings
+        new = [{"symbol": "XAUUSD", "timeframe": "H4", "strategy": "EMA_Pullback_H4", "side": "BUY",
+                "entry": 3700.0, "sl": 3600.0, "tp": 3900.0, "bar_close": self.t0, "reason": "",
+                "tp1": 3800.0, "fraction": 0.5}]
+        tracked = [{"symbol": "XAUUSD", "timeframe": "H4", "strategy": "EMA_Pullback_H4", "side": "BUY",
+                    "result": "TP1", "entry": 3700.0, "exit": 3800.0, "r": 0.5, "fraction": 0.5}]
+        with mock.patch.object(notifier, "enabled", return_value=True), \
+             mock.patch.object(settings, "telegram_notify_results", False), \
+             mock.patch.object(notifier, "send", return_value=True) as send:
+            self.eng._send_alerts(new, tracked)
+        texts = [c.args[0] for c in send.call_args_list]
+        self.assertEqual(len(texts), 2)
+        self.assertIn("TP1   3800.0", texts[0]); self.assertIn("close half", texts[0]); self.assertIn("TP2   3900.0", texts[0])
+        self.assertIn("TP1 hit", texts[1]); self.assertIn("move the stop", texts[1]); self.assertIn("3700.0", texts[1])
+
+    def test_scale_out_scope(self):
+        import exits
+        self.assertTrue(exits.applies("XAUUSD", "4h", "XAUUSD:4h"))
+        self.assertFalse(exits.applies("XAUUSD", "1h", "XAUUSD:4h"))
+        self.assertFalse(exits.applies("XAUUSD", "4h", ""))
+        self.assertTrue(exits.applies("EURUSD", "15min", "all"))
+        self.assertEqual(exits.tp1_price("SELL", 3700.0, 3725.5, 2, 1.0), 3674.5)
 
     def test_no_alerts_when_disabled(self):
         import notifier

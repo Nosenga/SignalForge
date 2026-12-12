@@ -1,6 +1,6 @@
 # ⚡ SignalForge
 
-**Part of the [TradeForge](https://github.com/Nosenga/TradeForge) family.** SignalForge is a self-hosted signal generator for manual traders. It scans XAUUSD, EURUSD and USDJPY around the clock and posts BUY/SELL signals with an entry, stop loss and take profit. You copy them into MetaTrader by hand.
+**Part of the [TradeForge](https://github.com/Nosenga/TradeForge) family.** SignalForge is a self-hosted signal generator for manual traders. It scans XAUUSD and USDJPY around the clock (EURUSD is one setting away) and posts BUY/SELL signals with an entry, stop loss and take profit. You copy them into MetaTrader by hand.
 
 ![TradeForge family](https://img.shields.io/badge/family-TradeForge-blueviolet)
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
@@ -53,7 +53,7 @@ TradeForge, the umbrella platform, runs automated bots. SignalForge is its light
 It:
 
 - **Fetches** live candles from the Twelve Data API, with OANDA as a fallback
-- **Scans** XAUUSD, EURUSD and USDJPY on H4, H1 and M15 right after each candle closes
+- **Scans** XAUUSD and USDJPY (EURUSD optional) on H4, H1 and M15 right after each candle closes
 - **Generates** BUY/SELL signals with entry, stop loss and take profit (1:2 risk/reward)
 - **Filters** M15 and H1 signals so they only fire in the direction of the H4 trend
 - **Alerts** you on Telegram (free) the moment a new live signal fires
@@ -251,7 +251,7 @@ OANDA_ENVIRONMENT=practice
 
 **Scanner**
 ```
-SIGNAL_SYMBOLS=XAUUSD,EURUSD,USDJPY
+SIGNAL_SYMBOLS=XAUUSD,USDJPY      # add EURUSD to scan it too (off by default: lost money in testing)
 SIGNAL_INTERVALS=4h,1h,15min
 AUTO_SCAN=true
 SCAN_DELAY_SECONDS=90             # wait after a candle closes

@@ -36,6 +36,9 @@
   .sig-line { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-family:var(--font-mono); font-size:.8125rem; padding:.6rem .75rem; }
   .notes { display:flex; flex-direction:column; gap:.2rem; color:var(--text-3); font-size:.75rem; }
   .empty { color:var(--text-3); text-align:center; padding:1.5rem; }
+  .why-row td { border-top:none; padding-top:0; color:var(--text-3); font-size:.78rem; line-height:1.45; }
+  .why-row .why-src { font-size:.68rem; opacity:.75; margin-left:.35rem; }
+  .news-list { display:flex; flex-wrap:wrap; gap:.4rem .9rem; color:var(--text-3); font-size:.78rem; margin-top:.35rem; }
   .err { color:var(--red); font-size:.8125rem; }
   .hist { margin-bottom:1rem; font-size:.8125rem; color:var(--text-2); border-style:dashed; }
   .foot-note { color:var(--text-3); font-size:.75rem; margin:.75rem 0 0; }
@@ -83,6 +86,7 @@
     <div>
       <h1 class="page-title">Signal <span class="gradient-text">Dashboard</span></h1>
       <div class="subtitle" id="engineMeta">Loading…</div>
+      <div class="news-list" id="newsList"></div>
     </div>
   </div>
 
@@ -126,6 +130,7 @@
           <option value="LOSS">Lost (hit SL)</option>
           <option value="EXPIRED">Expired</option>
           <option value="CLOSED">Closed by you</option>
+          <option value="HELD">Held back (news)</option>
         </select>
       </div>
     </div>
@@ -178,7 +183,7 @@
 <footer class="footer">
   <div class="footer-inner">
     <span>Signal<span class="gradient-text">Forge</span> · part of TradeForge · signals for manual entry in MetaTrader</span>
-    <span class="mono">XAUUSD · EURUSD · USDJPY</span>
+    <span class="mono">XAUUSD · USDJPY</span>
   </div>
 </footer>
 
@@ -198,6 +203,7 @@ const statusBadge = (s) => {
   if (s.status === 'PENDING') return '<span class="badge badge-blue">OPEN</span>';
   if (s.status === 'WIN') return `<span class="badge badge-green">WIN${r}</span>`;
   if (s.status === 'LOSS') return `<span class="badge badge-red">LOSS${r}</span>`;
+  if (s.status === 'HELD') return '<span class="badge badge-yellow" title="Inside a high-impact news window: not to be entered, not tracked">HELD · news</span>';
   if (s.status === 'EXPIRED') return `<span class="badge badge-yellow">EXPIRED${r}</span>`;
   return '<span class="badge badge-yellow">' + esc(s.status) + '</span>';
 };
@@ -229,8 +235,8 @@ function renderCards(results) {
   if (!results.length) { $('cards').innerHTML = '<div class="glass empty" style="grid-column:1/-1">No scan yet. Add your API key and press “Scan now”.</div>'; return; }
   $('cards').innerHTML = results.map(r => {
     const i = r.indicators || {};
-    const sig = r.side ? `<div class="tile sig-line">${sideBadge(r.side)} <span class="text-3">${esc(r.setup)}</span> ${r.entry} · SL ${r.sl} · TP ${r.tp}</div>` : '';
-    const smcSig = r.smc ? `<div class="tile sig-line">${sideBadge(r.smc.side)} <span class="text-3">smc</span> ${r.smc.entry} · SL ${r.smc.sl} · TP ${r.smc.tp}</div>` : '';
+    const sig = r.side ? `<div class="tile sig-line">${sideBadge(r.side)} <span class="text-3">${esc(r.setup)}</span> ${r.entry} · SL ${r.sl} · TP ${r.tp}${r.held ? ' <span class="badge badge-yellow">HELD · news</span>' : ''}</div>` : '';
+    const smcSig = r.smc ? `<div class="tile sig-line">${sideBadge(r.smc.side)} <span class="text-3">smc</span> ${r.smc.entry} · SL ${r.smc.sl} · TP ${r.smc.tp}${r.smc.held ? ' <span class="badge badge-yellow">HELD · news</span>' : ''}</div>` : '';
     return `<div class="glass glass-hover mcard content-fade-in">
       <div class="mcard-head"><span><span class="sym">${esc(r.symbol)}</span><span class="tf">${esc(r.timeframe || r.interval)}</span></span>
         ${r.error ? '<span class="badge badge-red">Error</span>' : trendBadge(r.trend)}</div>
@@ -271,11 +277,31 @@ async function loadStatus() {
       : 'No API key set: add TWELVEDATA_API_KEY to backend/.env and restart the server.';
     $('liveDot').className = 'status-dot ' + (s.configured ? 'status-dot-green' : 'status-dot-yellow');
     $('liveText').textContent = s.configured ? (s.last_scan_at ? 'Live · scanned ' + fmtClock(s.last_scan_at) : 'Live · first scan running') : 'No API key';
+    renderNews(s.news, s.llm);
     if (s.last_results.length || !s.configured) renderCards(s.last_results);
   } catch (e) {
     $('engineMeta').textContent = 'Backend not reachable: ' + e.message;
     $('liveDot').className = 'status-dot status-dot-red'; $('liveText').textContent = 'Offline';
   }
+}
+
+function whyRow(s) {
+  if (!s.why && !s.news_note) return '';
+  const src = s.why_source && s.why_source !== 'rules' ? `<span class="why-src">AI note (${esc(s.why_source)}), explains only</span>` : '';
+  const caution = s.why_caution && s.why_caution !== s.news_note ? `<br><span class="text-yellow">⚠ ${esc(s.why_caution)}</span>` : '';
+  const newsLine = s.news_note ? `<br>📰 ${esc(s.news_note)}` : '';
+  return `<tr class="why-row"><td></td><td colspan="9">${s.why ? '💡 ' + esc(s.why) + src : ''}${newsLine}${caution}</td></tr>`;
+}
+
+function renderNews(n, llm) {
+  if (!n) { $('newsList').innerHTML = ''; return; }
+  const ai = llm && llm.enabled ? `Explanations: ${esc(llm.provider)}${llm.last_error ? ' <span class="text-yellow">(using rule-based text: ' + esc(llm.last_error) + ')</span>' : ''}`
+    : 'Explanations: rule-based';
+  if (n.mode === 'off') { $('newsList').innerHTML = `<span>News guard: off</span><span>${ai}</span>`; return; }
+  const items = (n.upcoming || []).slice(0, 6).map(e => `<span>📰 ${fmtTime(e.time)} <b>${esc(e.currency)}</b> ${esc(e.title)}</span>`).join('');
+  const state = !n.usable ? '<span class="text-yellow">News calendar unavailable: check ForexFactory yourself</span>'
+    : items || '<span>No high-impact news for your symbols in the next 24h</span>';
+  $('newsList').innerHTML = `<span>News guard: ${esc(n.mode)}</span>${state}<span>${ai}</span>`;
 }
 
 async function loadSignals() {
@@ -286,11 +312,11 @@ async function loadSignals() {
     else api('/api/signals?status=PENDING').then(r => $('statOpen').textContent = r.length).catch(() => {});
     $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="content-fade-in">
         <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)}</td><td>${sideBadge(s.side)}</td>
-        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp_price}</td><td class="num">${s.lot_size}</td>
+        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp1_price != null ? `<span title="TP1: close half, move SL to entry">TP1 ${s.tp1_price}</span><br>TP2 ` : ''}${s.tp_price}</td><td class="num">${s.lot_size}</td>
         <td>${esc(s.strategy_name)}</td>
         <td>${statusBadge(s)}</td>
         <td>${s.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>` : ''}</td>
-      </tr>`).join('') : '<tr><td colspan="10" class="empty">No signals yet. Setups only fire when all their rules line up, so quiet periods are normal.</td></tr>';
+      </tr>${whyRow(s)}`).join('') : '<tr><td colspan="10" class="empty">No signals yet. Setups only fire when all their rules line up, so quiet periods are normal.</td></tr>';
   } catch (e) { toast('Could not load signals: ' + e.message, 'error'); }
 }
 
@@ -349,7 +375,7 @@ function renderBackfill(b) {
   const rows = b.signals.map(s => `<tr>
       <td>${fmtTime(s.time)}</td><td class="mono">${esc(s.symbol)}</td><td>${esc(s.timeframe)}</td><td>${sideBadge(s.side)}</td>
       <td>${esc(s.setup)}${s.active ? '' : '<span class="off">(off)</span>'}</td>
-      <td class="num">${s.entry}</td><td class="num">${s.sl}</td><td class="num">${s.tp}</td>
+      <td class="num">${s.entry}</td><td class="num">${s.sl}</td><td class="num">${s.tp1 != null ? `TP1 ${s.tp1}<br>TP2 ` : ''}${s.tp}</td>
       <td>${resultBadge(s.result)}</td><td>${s.closed_time ? fmtTime(s.closed_time) : '–'}</td></tr>`).join('');
   const errs = b.errors.map(e => `<div class="err">${esc(e.symbol)} ${esc(e.interval)}: ${esc(e.error)}</div>`).join('');
   $('backfill').innerHTML = `<div class="content-fade-in">

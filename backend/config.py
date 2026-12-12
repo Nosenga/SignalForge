@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     oanda_environment: str = "practice"      # practice | live
 
     # --- Signal engine -------------------------------------------------------
-    signal_symbols: str = "XAUUSD,EURUSD,USDJPY"
+    # EURUSD was dropped on 2026-12-12: it lost money on H4, H1 and M15 in reports/scale_out_study.md.
+    # Add it back here (or SIGNAL_SYMBOLS in .env) to re-enable it.
+    signal_symbols: str = "XAUUSD,USDJPY"
     # Timeframes to scan, comma separated: 15min, 30min, 1h, 4h.
     # Budget on the free plan: 3 symbols x (6 H4 + 24 H1 + 96 M15) = 378 calls/day of 800.
     signal_intervals: str = "4h,1h,15min"
@@ -45,6 +47,30 @@ class Settings(BaseSettings):
     telegram_notify_results: bool = True     # also message WIN / LOSS / EXPIRED
     display_utc_offset_hours: float = 2.0    # times in alerts (South Africa = UTC+2)
     signal_expiry_bars: int = 100            # a live signal expires after this many candles of its timeframe
+
+    # --- Scale-out exit (reports/target_study.md) ------------------------------
+    # Close part of the trade at TP1, move the stop on the rest to entry, let it run to TP2 (the normal TP).
+    # Where it applies: comma-separated SYMBOL:interval pairs, "all", or blank to turn it off.
+    scale_out: str = "XAUUSD:4h"
+    scale_out_r: float = 1.0                 # TP1 = this many times the stop distance
+    scale_out_fraction: float = 0.5          # share of the position closed at TP1
+
+    # --- News guard (free ForexFactory calendar, news.py) ----------------------
+    # hold = signals inside the news window are saved as HELD (not tracked, Telegram says don't enter)
+    # flag = they go out as normal with a news warning; off = no calendar checks
+    news_guard: str = "hold"
+    news_impacts: str = "High"               # comma separated: High, Medium, Low
+    news_before_minutes: int = 60            # window starts this long before an event...
+    news_after_minutes: int = 30             # ...and ends this long after it
+    news_lookahead_hours: float = 12         # also mention events coming up within this many hours
+
+    # --- Signal explanations (free hosted LLM, explain.py) ---------------------
+    # The LLM only explains signals; it never picks, changes or blocks one.
+    llm_provider: str = "off"                # gemini | groq | openrouter | off (rule-based text only)
+    llm_api_key: str = ""                    # set LLM_API_KEY in .env, never anywhere else
+    llm_model: str = ""                      # blank = a sensible free default for the provider
+    llm_timeout_seconds: float = 15
+    llm_max_calls_per_day: int = 40          # stays well under free-tier daily limits
 
     class Config:
         env_file = ".env"

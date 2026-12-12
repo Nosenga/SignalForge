@@ -1,0 +1,2062 @@
+{
+ "generated": "2026-12-12T11:10:53+00:00",
+ "variants_tested": 204,
+ "spread_floors": {
+  "XAUUSD": 0.34,
+  "EURUSD": 0.00016,
+  "USDJPY": 0.022,
+  "BTCUSD": 59.898
+ },
+ "rows": [
+  {
+   "strategy": "gold_overnight_long",
+   "symbol": "XAUUSD",
+   "tf": "1H",
+   "source": "Blose, Gondhalekar & Kort 2014/2018",
+   "picked": "E=23, X=8, k=1.0",
+   "tune": {
+    "n": 1511,
+    "win": 49.4,
+    "total": 7.4,
+    "avg": 0.005,
+    "t": 0.62,
+    "dd": 7.8
+   },
+   "test": {
+    "n": 648,
+    "win": 52.9,
+    "total": 16.4,
+    "avg": 0.025,
+    "t": 1.71,
+    "dd": 7.2
+   },
+   "stress": {
+    "n": 648,
+    "win": 52.8,
+    "total": 14.4,
+    "avg": 0.022,
+    "t": 1.5,
+    "dd": 7.5
+   },
+   "gross": {
+    "n": 648,
+    "win": 54.0,
+    "total": 20.2,
+    "avg": 0.031,
+    "t": 2.11,
+    "dd": 6.6
+   },
+   "raw": {
+    "n": 648,
+    "win": 53.4,
+    "total": 18.3,
+    "avg": 0.028,
+    "t": 1.91,
+    "dd": 6.9
+   },
+   "test_from": "2024-06-06",
+   "test_to": "2026-12-11",
+   "data_from": "2018-07-26",
+   "default": "E=23, X=7, k=1.0",
+   "default_test": {
+    "n": 648,
+    "win": 52.0,
+    "total": 17.4,
+    "avg": 0.027,
+    "t": 1.92,
+    "dd": 5.6
+   },
+   "default_full": {
+    "n": 2159,
+    "win": 49.6,
+    "total": 17.5,
+    "avg": 0.008,
+    "t": 1.22,
+    "dd": 7.9
+   },
+   "default_full_stress": {
+    "n": 2159,
+    "win": 48.5,
+    "total": 2.7,
+    "avg": 0.001,
+    "t": 0.19,
+    "dd": 15.8
+   },
+   "median_variant_test_avg": 0.017,
+   "variants": 24,
+   "buy_r": 16.4,
+   "sell_r": 0.0,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "gold_day_short",
+   "symbol": "XAUUSD",
+   "tf": "1H",
+   "source": "Blose, Gondhalekar & Kort 2014/2018",
+   "picked": "E=8, X=19, k=1.0",
+   "tune": {
+    "n": 1468,
+    "win": 48.8,
+    "total": -23.9,
+    "avg": -0.016,
+    "t": -1.13,
+    "dd": 31.4
+   },
+   "test": {
+    "n": 634,
+    "win": 46.8,
+    "total": -8.2,
+    "avg": -0.013,
+    "t": -0.64,
+    "dd": 24.1
+   },
+   "stress": {
+    "n": 634,
+    "win": 46.8,
+    "total": -10.0,
+    "avg": -0.016,
+    "t": -0.78,
+    "dd": 25.6
+   },
+   "gross": {
+    "n": 634,
+    "win": 47.2,
+    "total": -4.6,
+    "avg": -0.007,
+    "t": -0.36,
+    "dd": 21.2
+   },
+   "raw": {
+    "n": 634,
+    "win": 47.2,
+    "total": -6.4,
+    "avg": -0.01,
+    "t": -0.5,
+    "dd": 22.7
+   },
+   "test_from": "2024-06-06",
+   "test_to": "2026-12-11",
+   "data_from": "2018-07-26",
+   "default": "E=8, X=20, k=1.0",
+   "default_test": {
+    "n": 583,
+    "win": 45.6,
+    "total": -9.5,
+    "avg": -0.016,
+    "t": -0.75,
+    "dd": 23.4
+   },
+   "default_full": {
+    "n": 1943,
+    "win": 48.1,
+    "total": -33.3,
+    "avg": -0.017,
+    "t": -1.38,
+    "dd": 47.9
+   },
+   "default_full_stress": {
+    "n": 1943,
+    "win": 47.3,
+    "total": -45.7,
+    "avg": -0.024,
+    "t": -1.89,
+    "dd": 59.3
+   },
+   "median_variant_test_avg": -0.014,
+   "variants": 12,
+   "buy_r": 0.0,
+   "sell_r": -8.2,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "eurusd_europe_short",
+   "symbol": "EURUSD",
+   "tf": "1H",
+   "source": "Breedon & Ranaldo 2013",
+   "picked": "E=6, X=12, k=1.0",
+   "tune": {
+    "n": 1444,
+    "win": 49.3,
+    "total": -7.4,
+    "avg": -0.005,
+    "t": -0.53,
+    "dd": 12.6
+   },
+   "test": {
+    "n": 621,
+    "win": 49.9,
+    "total": -5.7,
+    "avg": -0.009,
+    "t": -0.66,
+    "dd": 10.5
+   },
+   "stress": {
+    "n": 621,
+    "win": 48.6,
+    "total": -13.0,
+    "avg": -0.021,
+    "t": -1.5,
+    "dd": 15.7
+   },
+   "gross": {
+    "n": 621,
+    "win": 52.0,
+    "total": 8.8,
+    "avg": 0.014,
+    "t": 1.01,
+    "dd": 8.0
+   },
+   "raw": {
+    "n": 621,
+    "win": 51.0,
+    "total": 1.6,
+    "avg": 0.003,
+    "t": 0.18,
+    "dd": 9.2
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "E=7, X=12, k=1.0",
+   "default_test": {
+    "n": 621,
+    "win": 49.8,
+    "total": -5.9,
+    "avg": -0.009,
+    "t": -0.72,
+    "dd": 11.4
+   },
+   "default_full": {
+    "n": 2065,
+    "win": 48.5,
+    "total": -27.0,
+    "avg": -0.013,
+    "t": -1.74,
+    "dd": 32.9
+   },
+   "default_full_stress": {
+    "n": 2065,
+    "win": 47.0,
+    "total": -50.9,
+    "avg": -0.025,
+    "t": -3.29,
+    "dd": 53.9
+   },
+   "median_variant_test_avg": -0.019,
+   "variants": 18,
+   "buy_r": 0.0,
+   "sell_r": -5.7,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "eurusd_us_long",
+   "symbol": "EURUSD",
+   "tf": "1H",
+   "source": "Breedon & Ranaldo 2013",
+   "picked": "E=12, X=18, k=1.0",
+   "tune": {
+    "n": 1437,
+    "win": 46.7,
+    "total": -28.3,
+    "avg": -0.02,
+    "t": -1.61,
+    "dd": 31.6
+   },
+   "test": {
+    "n": 621,
+    "win": 46.4,
+    "total": -15.3,
+    "avg": -0.025,
+    "t": -1.42,
+    "dd": 19.1
+   },
+   "stress": {
+    "n": 621,
+    "win": 45.9,
+    "total": -22.7,
+    "avg": -0.037,
+    "t": -2.1,
+    "dd": 26.0
+   },
+   "gross": {
+    "n": 621,
+    "win": 49.1,
+    "total": -0.6,
+    "avg": -0.001,
+    "t": -0.05,
+    "dd": 11.9
+   },
+   "raw": {
+    "n": 621,
+    "win": 47.8,
+    "total": -8.0,
+    "avg": -0.013,
+    "t": -0.74,
+    "dd": 13.0
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "E=13, X=19, k=1.0",
+   "default_test": {
+    "n": 620,
+    "win": 44.7,
+    "total": -25.2,
+    "avg": -0.041,
+    "t": -2.46,
+    "dd": 30.1
+   },
+   "default_full": {
+    "n": 2056,
+    "win": 45.7,
+    "total": -61.8,
+    "avg": -0.03,
+    "t": -3.12,
+    "dd": 63.2
+   },
+   "default_full_stress": {
+    "n": 2056,
+    "win": 45.0,
+    "total": -85.9,
+    "avg": -0.042,
+    "t": -4.33,
+    "dd": 87.3
+   },
+   "median_variant_test_avg": -0.049,
+   "variants": 18,
+   "buy_r": -15.3,
+   "sell_r": 0.0,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "usdjpy_tokyo_long",
+   "symbol": "USDJPY",
+   "tf": "1H",
+   "source": "Breedon & Ranaldo 2013",
+   "picked": "E=23, X=7, k=1.0",
+   "tune": {
+    "n": 1443,
+    "win": 49.5,
+    "total": -23.1,
+    "avg": -0.016,
+    "t": -1.73,
+    "dd": 34.7
+   },
+   "test": {
+    "n": 618,
+    "win": 47.9,
+    "total": -17.5,
+    "avg": -0.028,
+    "t": -1.94,
+    "dd": 19.5
+   },
+   "stress": {
+    "n": 618,
+    "win": 47.4,
+    "total": -23.2,
+    "avg": -0.038,
+    "t": -2.58,
+    "dd": 25.0
+   },
+   "gross": {
+    "n": 618,
+    "win": 51.8,
+    "total": -6.0,
+    "avg": -0.01,
+    "t": -0.67,
+    "dd": 9.4
+   },
+   "raw": {
+    "n": 618,
+    "win": 50.6,
+    "total": -11.7,
+    "avg": -0.019,
+    "t": -1.3,
+    "dd": 13.9
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "E=0, X=6, k=1.0",
+   "default_test": {
+    "n": 619,
+    "win": 47.2,
+    "total": -21.6,
+    "avg": -0.035,
+    "t": -2.71,
+    "dd": 22.2
+   },
+   "default_full": {
+    "n": 2064,
+    "win": 45.7,
+    "total": -61.5,
+    "avg": -0.03,
+    "t": -4.24,
+    "dd": 62.7
+   },
+   "default_full_stress": {
+    "n": 2064,
+    "win": 43.8,
+    "total": -88.6,
+    "avg": -0.043,
+    "t": -6.1,
+    "dd": 89.5
+   },
+   "median_variant_test_avg": -0.046,
+   "variants": 18,
+   "buy_r": -17.5,
+   "sell_r": 0.0,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "usdjpy_us_short",
+   "symbol": "USDJPY",
+   "tf": "1H",
+   "source": "Breedon & Ranaldo 2013",
+   "picked": "E=13, X=18, k=1.0",
+   "tune": {
+    "n": 1437,
+    "win": 42.7,
+    "total": -51.9,
+    "avg": -0.036,
+    "t": -3.39,
+    "dd": 52.2
+   },
+   "test": {
+    "n": 621,
+    "win": 41.9,
+    "total": -10.3,
+    "avg": -0.017,
+    "t": -1.04,
+    "dd": 17.1
+   },
+   "stress": {
+    "n": 621,
+    "win": 40.6,
+    "total": -16.1,
+    "avg": -0.026,
+    "t": -1.62,
+    "dd": 21.7
+   },
+   "gross": {
+    "n": 621,
+    "win": 44.6,
+    "total": 1.1,
+    "avg": 0.002,
+    "t": 0.11,
+    "dd": 9.5
+   },
+   "raw": {
+    "n": 621,
+    "win": 43.2,
+    "total": -4.6,
+    "avg": -0.007,
+    "t": -0.47,
+    "dd": 12.9
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "E=13, X=19, k=1.0",
+   "default_test": {
+    "n": 620,
+    "win": 40.5,
+    "total": -15.7,
+    "avg": -0.025,
+    "t": -1.52,
+    "dd": 23.5
+   },
+   "default_full": {
+    "n": 2056,
+    "win": 41.3,
+    "total": -69.0,
+    "avg": -0.034,
+    "t": -3.62,
+    "dd": 68.9
+   },
+   "default_full_stress": {
+    "n": 2056,
+    "win": 40.5,
+    "total": -96.1,
+    "avg": -0.047,
+    "t": -5.03,
+    "dd": 95.9
+   },
+   "median_variant_test_avg": -0.037,
+   "variants": 18,
+   "buy_r": 0.0,
+   "sell_r": -10.3,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "asian_breakout",
+   "symbol": "XAUUSD",
+   "tf": "1H",
+   "source": "YouTube/forum London breakout",
+   "picked": "W=13, slmode=opposite, rr=2.0",
+   "tune": {
+    "n": 1278,
+    "win": 40.6,
+    "total": -38.0,
+    "avg": -0.03,
+    "t": -0.93,
+    "dd": 65.7
+   },
+   "test": {
+    "n": 471,
+    "win": 51.2,
+    "total": 29.6,
+    "avg": 0.063,
+    "t": 1.42,
+    "dd": 18.7
+   },
+   "stress": {
+    "n": 471,
+    "win": 51.0,
+    "total": 25.2,
+    "avg": 0.054,
+    "t": 1.21,
+    "dd": 19.4
+   },
+   "gross": {
+    "n": 471,
+    "win": 52.7,
+    "total": 43.8,
+    "avg": 0.093,
+    "t": 2.09,
+    "dd": 17.3
+   },
+   "raw": {
+    "n": 471,
+    "win": 51.8,
+    "total": 36.0,
+    "avg": 0.077,
+    "t": 1.73,
+    "dd": 18.0
+   },
+   "test_from": "2024-06-06",
+   "test_to": "2026-12-11",
+   "data_from": "2018-07-26",
+   "default": "W=11, slmode=opposite, rr=2.0",
+   "default_test": {
+    "n": 404,
+    "win": 50.7,
+    "total": 21.2,
+    "avg": 0.052,
+    "t": 1.09,
+    "dd": 25.0
+   },
+   "default_full": {
+    "n": 1560,
+    "win": 43.1,
+    "total": -15.0,
+    "avg": -0.01,
+    "t": -0.34,
+    "dd": 63.5
+   },
+   "default_full_stress": {
+    "n": 1560,
+    "win": 42.4,
+    "total": -47.4,
+    "avg": -0.03,
+    "t": -1.08,
+    "dd": 88.0
+   },
+   "median_variant_test_avg": 0.024,
+   "variants": 8,
+   "buy_r": 27.5,
+   "sell_r": 2.1,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "asian_breakout",
+   "symbol": "EURUSD",
+   "tf": "1H",
+   "source": "YouTube/forum London breakout",
+   "picked": "W=13, slmode=opposite, rr=2.0",
+   "tune": {
+    "n": 1345,
+    "win": 42.5,
+    "total": 34.7,
+    "avg": 0.026,
+    "t": 0.77,
+    "dd": 47.5
+   },
+   "test": {
+    "n": 559,
+    "win": 44.2,
+    "total": 2.1,
+    "avg": 0.004,
+    "t": 0.08,
+    "dd": 30.9
+   },
+   "stress": {
+    "n": 559,
+    "win": 42.9,
+    "total": -18.2,
+    "avg": -0.033,
+    "t": -0.67,
+    "dd": 36.5
+   },
+   "gross": {
+    "n": 559,
+    "win": 45.8,
+    "total": 50.0,
+    "avg": 0.089,
+    "t": 1.79,
+    "dd": 18.4
+   },
+   "raw": {
+    "n": 559,
+    "win": 44.7,
+    "total": 26.0,
+    "avg": 0.046,
+    "t": 0.94,
+    "dd": 21.3
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "W=11, slmode=opposite, rr=2.0",
+   "default_test": {
+    "n": 528,
+    "win": 45.1,
+    "total": 10.1,
+    "avg": 0.019,
+    "t": 0.37,
+    "dd": 27.8
+   },
+   "default_full": {
+    "n": 1827,
+    "win": 43.2,
+    "total": 41.3,
+    "avg": 0.023,
+    "t": 0.79,
+    "dd": 47.3
+   },
+   "default_full_stress": {
+    "n": 1827,
+    "win": 41.7,
+    "total": -62.9,
+    "avg": -0.034,
+    "t": -1.22,
+    "dd": 77.4
+   },
+   "median_variant_test_avg": -0.194,
+   "variants": 8,
+   "buy_r": -3.4,
+   "sell_r": 5.5,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "asian_breakout",
+   "symbol": "USDJPY",
+   "tf": "1H",
+   "source": "YouTube/forum London breakout",
+   "picked": "W=13, slmode=opposite, rr=2.0",
+   "tune": {
+    "n": 1237,
+    "win": 45.8,
+    "total": 2.9,
+    "avg": 0.002,
+    "t": 0.08,
+    "dd": 34.7
+   },
+   "test": {
+    "n": 517,
+    "win": 48.4,
+    "total": 20.4,
+    "avg": 0.04,
+    "t": 0.95,
+    "dd": 14.7
+   },
+   "stress": {
+    "n": 517,
+    "win": 46.8,
+    "total": 9.7,
+    "avg": 0.019,
+    "t": 0.45,
+    "dd": 19.0
+   },
+   "gross": {
+    "n": 517,
+    "win": 50.1,
+    "total": 43.8,
+    "avg": 0.085,
+    "t": 2.03,
+    "dd": 12.9
+   },
+   "raw": {
+    "n": 517,
+    "win": 49.3,
+    "total": 30.3,
+    "avg": 0.059,
+    "t": 1.41,
+    "dd": 13.8
+   },
+   "test_from": "2024-07-22",
+   "test_to": "2026-12-11",
+   "data_from": "2018-12-24",
+   "default": "W=11, slmode=opposite, rr=2.0",
+   "default_test": {
+    "n": 448,
+    "win": 48.4,
+    "total": 15.0,
+    "avg": 0.033,
+    "t": 0.76,
+    "dd": 12.7
+   },
+   "default_full": {
+    "n": 1535,
+    "win": 46.4,
+    "total": 15.6,
+    "avg": 0.01,
+    "t": 0.4,
+    "dd": 34.9
+   },
+   "default_full_stress": {
+    "n": 1535,
+    "win": 45.4,
+    "total": -34.0,
+    "avg": -0.022,
+    "t": -0.87,
+    "dd": 53.6
+   },
+   "median_variant_test_avg": -0.048,
+   "variants": 8,
+   "buy_r": 25.0,
+   "sell_r": -4.6,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "turtle",
+   "symbol": "XAUUSD",
+   "tf": "1D",
+   "source": "Turtle System 1/2 (Faith 2003)",
+   "picked": "N=55, M=10",
+   "tune": {
+    "n": 60,
+    "win": 26.7,
+    "total": -10.7,
+    "avg": -0.178,
+    "t": -0.98,
+    "dd": 13.0
+   },
+   "test": {
+    "n": 27,
+    "win": 25.9,
+    "total": -4.2,
+    "avg": -0.154,
+    "t": -0.53,
+    "dd": 7.7
+   },
+   "stress": {
+    "n": 27,
+    "win": 25.9,
+    "total": -4.2,
+    "avg": -0.157,
+    "t": -0.54,
+    "dd": 7.7
+   },
+   "gross": {
+    "n": 27,
+    "win": 33.3,
+    "total": 3.0,
+    "avg": 0.113,
+    "t": 0.35,
+    "dd": 5.0
+   },
+   "raw": {
+    "n": 27,
+    "win": 25.9,
+    "total": -4.1,
+    "avg": -0.152,
+    "t": -0.52,
+    "dd": 7.6
+   },
+   "test_from": "2021-07-23",
+   "test_to": "2026-12-09",
+   "data_from": "2009-01-01",
+   "default": "N=20, M=10",
+   "default_test": {
+    "n": 43,
+    "win": 27.9,
+    "total": -2.6,
+    "avg": -0.059,
+    "t": -0.25,
+    "dd": 13.8
+   },
+   "default_full": {
+    "n": 150,
+    "win": 26.7,
+    "total": -29.0,
+    "avg": -0.193,
+    "t": -1.63,
+    "dd": 44.1
+   },
+   "default_full_stress": {
+    "n": 150,
+    "win": 26.7,
+    "total": -29.7,
+    "avg": -0.198,
+    "t": -1.67,
+    "dd": 44.7
+   },
+   "median_variant_test_avg": 0.105,
+   "variants": 4,
+   "buy_r": 1.4,
+   "sell_r": -5.6,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "turtle",
+   "symbol": "EURUSD",
+   "tf": "1D",
+   "source": "Turtle System 1/2 (Faith 2003)",
+   "picked": "N=55, M=20",
+   "tune": {
+    "n": 60,
+    "win": 26.7,
+    "total": 15.9,
+    "avg": 0.264,
+    "t": 0.59,
+    "dd": 11.2
+   },
+   "test": {
+    "n": 32,
+    "win": 18.8,
+    "total": -16.1,
+    "avg": -0.503,
+    "t": -3.15,
+    "dd": 16.6
+   },
+   "stress": {
+    "n": 32,
+    "win": 18.8,
+    "total": -16.2,
+    "avg": -0.507,
+    "t": -3.17,
+    "dd": 16.8
+   },
+   "gross": {
+    "n": 32,
+    "win": 21.9,
+    "total": -13.4,
+    "avg": -0.42,
+    "t": -2.47,
+    "dd": 14.3
+   },
+   "raw": {
+    "n": 32,
+    "win": 18.8,
+    "total": -16.0,
+    "avg": -0.499,
+    "t": -3.12,
+    "dd": 16.5
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "N=20, M=10",
+   "default_test": {
+    "n": 59,
+    "win": 35.6,
+    "total": -14.5,
+    "avg": -0.247,
+    "t": -2.32,
+    "dd": 14.4
+   },
+   "default_full": {
+    "n": 185,
+    "win": 33.5,
+    "total": -18.4,
+    "avg": -0.1,
+    "t": -1.07,
+    "dd": 31.5
+   },
+   "default_full_stress": {
+    "n": 185,
+    "win": 33.5,
+    "total": -19.1,
+    "avg": -0.103,
+    "t": -1.11,
+    "dd": 32.1
+   },
+   "median_variant_test_avg": -0.357,
+   "variants": 4,
+   "buy_r": -6.5,
+   "sell_r": -9.6,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "turtle",
+   "symbol": "USDJPY",
+   "tf": "1D",
+   "source": "Turtle System 1/2 (Faith 2003)",
+   "picked": "N=55, M=10",
+   "tune": {
+    "n": 73,
+    "win": 23.3,
+    "total": -14.5,
+    "avg": -0.199,
+    "t": -0.84,
+    "dd": 18.2
+   },
+   "test": {
+    "n": 33,
+    "win": 39.4,
+    "total": -0.4,
+    "avg": -0.014,
+    "t": -0.04,
+    "dd": 9.6
+   },
+   "stress": {
+    "n": 33,
+    "win": 36.4,
+    "total": -0.6,
+    "avg": -0.018,
+    "t": -0.06,
+    "dd": 9.6
+   },
+   "gross": {
+    "n": 33,
+    "win": 39.4,
+    "total": 2.1,
+    "avg": 0.065,
+    "t": 0.21,
+    "dd": 8.2
+   },
+   "raw": {
+    "n": 33,
+    "win": 39.4,
+    "total": -0.3,
+    "avg": -0.009,
+    "t": -0.03,
+    "dd": 9.5
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "N=20, M=10",
+   "default_test": {
+    "n": 47,
+    "win": 34.0,
+    "total": 2.8,
+    "avg": 0.06,
+    "t": 0.22,
+    "dd": 8.6
+   },
+   "default_full": {
+    "n": 186,
+    "win": 26.9,
+    "total": -38.9,
+    "avg": -0.209,
+    "t": -1.67,
+    "dd": 48.7
+   },
+   "default_full_stress": {
+    "n": 186,
+    "win": 26.3,
+    "total": -39.9,
+    "avg": -0.215,
+    "t": -1.72,
+    "dd": 49.5
+   },
+   "median_variant_test_avg": -0.01,
+   "variants": 4,
+   "buy_r": 5.4,
+   "sell_r": -5.8,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "turtle",
+   "symbol": "BTCUSD",
+   "tf": "1D",
+   "source": "Turtle System 1/2 (Faith 2003)",
+   "picked": "N=55, M=20",
+   "tune": {
+    "n": 29,
+    "win": 44.8,
+    "total": 85.4,
+    "avg": 2.946,
+    "t": 1.63,
+    "dd": 4.1
+   },
+   "test": {
+    "n": 13,
+    "win": 46.2,
+    "total": 4.8,
+    "avg": 0.37,
+    "t": 0.77,
+    "dd": 1.1
+   },
+   "stress": {
+    "n": 13,
+    "win": 46.2,
+    "total": 4.7,
+    "avg": 0.365,
+    "t": 0.76,
+    "dd": 1.1
+   },
+   "gross": {
+    "n": 13,
+    "win": 53.8,
+    "total": 6.0,
+    "avg": 0.465,
+    "t": 0.94,
+    "dd": 1.0
+   },
+   "raw": {
+    "n": 13,
+    "win": 46.2,
+    "total": 4.9,
+    "avg": 0.375,
+    "t": 0.78,
+    "dd": 1.1
+   },
+   "test_from": "2024-03-04",
+   "test_to": "2026-12-10",
+   "data_from": "2017-09-18",
+   "default": "N=20, M=10",
+   "default_test": {
+    "n": 34,
+    "win": 26.5,
+    "total": -6.8,
+    "avg": -0.199,
+    "t": -0.82,
+    "dd": 9.3
+   },
+   "default_full": {
+    "n": 100,
+    "win": 37.0,
+    "total": 96.1,
+    "avg": 0.961,
+    "t": 1.5,
+    "dd": 9.7
+   },
+   "default_full_stress": {
+    "n": 100,
+    "win": 37.0,
+    "total": 93.9,
+    "avg": 0.939,
+    "t": 1.47,
+    "dd": 9.8
+   },
+   "median_variant_test_avg": 0.085,
+   "variants": 4,
+   "buy_r": 5.2,
+   "sell_r": -0.4,
+   "spread_floor": 59.898,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "tsmom",
+   "symbol": "XAUUSD",
+   "tf": "1D",
+   "source": "Moskowitz, Ooi & Pedersen 2012",
+   "picked": "L=126, k=5.0",
+   "tune": {
+    "n": 156,
+    "win": 44.2,
+    "total": -11.0,
+    "avg": -0.07,
+    "t": -1.28,
+    "dd": 12.5
+   },
+   "test": {
+    "n": 64,
+    "win": 53.1,
+    "total": 2.6,
+    "avg": 0.041,
+    "t": 0.49,
+    "dd": 5.6
+   },
+   "stress": {
+    "n": 64,
+    "win": 53.1,
+    "total": 2.5,
+    "avg": 0.04,
+    "t": 0.48,
+    "dd": 5.6
+   },
+   "gross": {
+    "n": 64,
+    "win": 59.4,
+    "total": 8.9,
+    "avg": 0.14,
+    "t": 1.66,
+    "dd": 3.3
+   },
+   "raw": {
+    "n": 64,
+    "win": 54.7,
+    "total": 2.7,
+    "avg": 0.042,
+    "t": 0.51,
+    "dd": 5.5
+   },
+   "test_from": "2021-07-23",
+   "test_to": "2026-12-09",
+   "data_from": "2009-01-01",
+   "default": "L=252, k=5.0",
+   "default_test": {
+    "n": 64,
+    "win": 54.7,
+    "total": 1.4,
+    "avg": 0.022,
+    "t": 0.27,
+    "dd": 8.2
+   },
+   "default_full": {
+    "n": 215,
+    "win": 47.4,
+    "total": -13.1,
+    "avg": -0.061,
+    "t": -1.31,
+    "dd": 25.6
+   },
+   "default_full_stress": {
+    "n": 215,
+    "win": 47.4,
+    "total": -13.4,
+    "avg": -0.062,
+    "t": -1.35,
+    "dd": 25.8
+   },
+   "median_variant_test_avg": 0.035,
+   "variants": 6,
+   "buy_r": 4.0,
+   "sell_r": -1.4,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "tsmom",
+   "symbol": "EURUSD",
+   "tf": "1D",
+   "source": "Moskowitz, Ooi & Pedersen 2012",
+   "picked": "L=63, k=3.0",
+   "tune": {
+    "n": 184,
+    "win": 48.4,
+    "total": 8.4,
+    "avg": 0.046,
+    "t": 0.64,
+    "dd": 10.9
+   },
+   "test": {
+    "n": 75,
+    "win": 48.0,
+    "total": 3.2,
+    "avg": 0.042,
+    "t": 0.39,
+    "dd": 6.1
+   },
+   "stress": {
+    "n": 75,
+    "win": 48.0,
+    "total": 2.9,
+    "avg": 0.039,
+    "t": 0.36,
+    "dd": 6.1
+   },
+   "gross": {
+    "n": 75,
+    "win": 52.0,
+    "total": 6.1,
+    "avg": 0.082,
+    "t": 0.75,
+    "dd": 5.5
+   },
+   "raw": {
+    "n": 75,
+    "win": 48.0,
+    "total": 3.4,
+    "avg": 0.045,
+    "t": 0.42,
+    "dd": 6.1
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "L=252, k=5.0",
+   "default_test": {
+    "n": 75,
+    "win": 44.0,
+    "total": -3.3,
+    "avg": -0.044,
+    "t": -0.64,
+    "dd": 8.2
+   },
+   "default_full": {
+    "n": 251,
+    "win": 49.4,
+    "total": -6.7,
+    "avg": -0.027,
+    "t": -0.69,
+    "dd": 12.4
+   },
+   "default_full_stress": {
+    "n": 251,
+    "win": 49.4,
+    "total": -7.3,
+    "avg": -0.029,
+    "t": -0.75,
+    "dd": 12.9
+   },
+   "median_variant_test_avg": -0.046,
+   "variants": 6,
+   "buy_r": -2.5,
+   "sell_r": 5.6,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "tsmom",
+   "symbol": "USDJPY",
+   "tf": "1D",
+   "source": "Moskowitz, Ooi & Pedersen 2012",
+   "picked": "L=252, k=3.0",
+   "tune": {
+    "n": 175,
+    "win": 45.7,
+    "total": -1.1,
+    "avg": -0.006,
+    "t": -0.09,
+    "dd": 14.3
+   },
+   "test": {
+    "n": 75,
+    "win": 54.7,
+    "total": 13.4,
+    "avg": 0.178,
+    "t": 1.46,
+    "dd": 5.9
+   },
+   "stress": {
+    "n": 75,
+    "win": 54.7,
+    "total": 13.1,
+    "avg": 0.175,
+    "t": 1.43,
+    "dd": 5.9
+   },
+   "gross": {
+    "n": 75,
+    "win": 58.7,
+    "total": 17.3,
+    "avg": 0.231,
+    "t": 1.92,
+    "dd": 5.0
+   },
+   "raw": {
+    "n": 75,
+    "win": 54.7,
+    "total": 13.6,
+    "avg": 0.182,
+    "t": 1.49,
+    "dd": 5.8
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "L=252, k=5.0",
+   "default_test": {
+    "n": 75,
+    "win": 56.0,
+    "total": 4.9,
+    "avg": 0.066,
+    "t": 0.8,
+    "dd": 4.7
+   },
+   "default_full": {
+    "n": 251,
+    "win": 49.8,
+    "total": 1.9,
+    "avg": 0.007,
+    "t": 0.19,
+    "dd": 10.6
+   },
+   "default_full_stress": {
+    "n": 251,
+    "win": 49.0,
+    "total": 1.2,
+    "avg": 0.005,
+    "t": 0.12,
+    "dd": 10.8
+   },
+   "median_variant_test_avg": 0.088,
+   "variants": 6,
+   "buy_r": 18.9,
+   "sell_r": -5.5,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "tsmom",
+   "symbol": "BTCUSD",
+   "tf": "1D",
+   "source": "Moskowitz, Ooi & Pedersen 2012",
+   "picked": "L=252, k=3.0",
+   "tune": {
+    "n": 77,
+    "win": 54.5,
+    "total": 29.2,
+    "avg": 0.379,
+    "t": 2.31,
+    "dd": 4.8
+   },
+   "test": {
+    "n": 32,
+    "win": 40.6,
+    "total": -2.1,
+    "avg": -0.066,
+    "t": -0.31,
+    "dd": 4.8
+   },
+   "stress": {
+    "n": 32,
+    "win": 40.6,
+    "total": -2.2,
+    "avg": -0.069,
+    "t": -0.32,
+    "dd": 4.9
+   },
+   "gross": {
+    "n": 32,
+    "win": 40.6,
+    "total": -0.0,
+    "avg": -0.0,
+    "t": -0.0,
+    "dd": 4.0
+   },
+   "raw": {
+    "n": 32,
+    "win": 40.6,
+    "total": -2.0,
+    "avg": -0.063,
+    "t": -0.29,
+    "dd": 4.8
+   },
+   "test_from": "2024-03-04",
+   "test_to": "2026-12-10",
+   "data_from": "2017-09-18",
+   "default": "L=252, k=5.0",
+   "default_test": {
+    "n": 32,
+    "win": 50.0,
+    "total": 0.4,
+    "avg": 0.012,
+    "t": 0.08,
+    "dd": 2.4
+   },
+   "default_full": {
+    "n": 110,
+    "win": 56.4,
+    "total": 21.6,
+    "avg": 0.197,
+    "t": 2.28,
+    "dd": 4.4
+   },
+   "default_full_stress": {
+    "n": 110,
+    "win": 55.5,
+    "total": 20.9,
+    "avg": 0.19,
+    "t": 2.21,
+    "dd": 4.5
+   },
+   "median_variant_test_avg": -0.069,
+   "variants": 6,
+   "buy_r": -0.6,
+   "sell_r": -1.5,
+   "spread_floor": 59.898,
+   "candidate": false,
+   "default_holds": true
+  },
+  {
+   "strategy": "ma_trend",
+   "symbol": "XAUUSD",
+   "tf": "1D",
+   "source": "Grayscale 2023 / classic MA rules",
+   "picked": "mode=sma50_ls",
+   "tune": {
+    "n": 240,
+    "win": 15.8,
+    "total": -30.9,
+    "avg": -0.129,
+    "t": -2.86,
+    "dd": 31.8
+   },
+   "test": {
+    "n": 75,
+    "win": 20.0,
+    "total": 11.3,
+    "avg": 0.151,
+    "t": 0.91,
+    "dd": 4.6
+   },
+   "stress": {
+    "n": 75,
+    "win": 20.0,
+    "total": 11.2,
+    "avg": 0.149,
+    "t": 0.9,
+    "dd": 4.7
+   },
+   "gross": {
+    "n": 75,
+    "win": 22.7,
+    "total": 21.8,
+    "avg": 0.291,
+    "t": 1.5,
+    "dd": 3.7
+   },
+   "raw": {
+    "n": 75,
+    "win": 20.0,
+    "total": 11.5,
+    "avg": 0.153,
+    "t": 0.92,
+    "dd": 4.6
+   },
+   "test_from": "2021-07-23",
+   "test_to": "2026-12-09",
+   "data_from": "2009-01-01",
+   "default": "mode=sma50_long",
+   "default_test": {
+    "n": 38,
+    "win": 21.1,
+    "total": 14.8,
+    "avg": 0.39,
+    "t": 1.23,
+    "dd": 2.6
+   },
+   "default_full": {
+    "n": 158,
+    "win": 14.6,
+    "total": -7.4,
+    "avg": -0.047,
+    "t": -0.53,
+    "dd": 25.1
+   },
+   "default_full_stress": {
+    "n": 158,
+    "win": 14.6,
+    "total": -7.9,
+    "avg": -0.05,
+    "t": -0.57,
+    "dd": 25.5
+   },
+   "median_variant_test_avg": 1.459,
+   "variants": 4,
+   "buy_r": 14.8,
+   "sell_r": -3.5,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "ma_trend",
+   "symbol": "EURUSD",
+   "tf": "1D",
+   "source": "Grayscale 2023 / classic MA rules",
+   "picked": "mode=x20_100_ls",
+   "tune": {
+    "n": 48,
+    "win": 31.2,
+    "total": 13.2,
+    "avg": 0.276,
+    "t": 0.73,
+    "dd": 8.7
+   },
+   "test": {
+    "n": 22,
+    "win": 13.6,
+    "total": -5.5,
+    "avg": -0.249,
+    "t": -0.6,
+    "dd": 11.5
+   },
+   "stress": {
+    "n": 22,
+    "win": 13.6,
+    "total": -5.5,
+    "avg": -0.252,
+    "t": -0.61,
+    "dd": 11.5
+   },
+   "gross": {
+    "n": 22,
+    "win": 13.6,
+    "total": -2.6,
+    "avg": -0.116,
+    "t": -0.28,
+    "dd": 9.1
+   },
+   "raw": {
+    "n": 22,
+    "win": 13.6,
+    "total": -5.4,
+    "avg": -0.245,
+    "t": -0.59,
+    "dd": 11.4
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "mode=sma50_long",
+   "default_test": {
+    "n": 50,
+    "win": 16.0,
+    "total": -5.2,
+    "avg": -0.104,
+    "t": -1.03,
+    "dd": 6.0
+   },
+   "default_full": {
+    "n": 201,
+    "win": 15.9,
+    "total": -9.2,
+    "avg": -0.046,
+    "t": -0.95,
+    "dd": 19.2
+   },
+   "default_full_stress": {
+    "n": 201,
+    "win": 15.9,
+    "total": -9.8,
+    "avg": -0.049,
+    "t": -1.02,
+    "dd": 19.7
+   },
+   "median_variant_test_avg": -0.176,
+   "variants": 4,
+   "buy_r": -6.5,
+   "sell_r": 1.0,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "ma_trend",
+   "symbol": "USDJPY",
+   "tf": "1D",
+   "source": "Grayscale 2023 / classic MA rules",
+   "picked": "mode=x20_100_long",
+   "tune": {
+    "n": 32,
+    "win": 25.0,
+    "total": 10.4,
+    "avg": 0.325,
+    "t": 0.53,
+    "dd": 10.6
+   },
+   "test": {
+    "n": 8,
+    "win": 62.5,
+    "total": 20.5,
+    "avg": 2.558,
+    "t": 1.33,
+    "dd": 1.5
+   },
+   "stress": {
+    "n": 8,
+    "win": 62.5,
+    "total": 20.4,
+    "avg": 2.554,
+    "t": 1.33,
+    "dd": 1.6
+   },
+   "gross": {
+    "n": 8,
+    "win": 62.5,
+    "total": 20.5,
+    "avg": 2.566,
+    "t": 1.33,
+    "dd": 1.5
+   },
+   "raw": {
+    "n": 8,
+    "win": 62.5,
+    "total": 20.5,
+    "avg": 2.562,
+    "t": 1.33,
+    "dd": 1.5
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "mode=sma50_long",
+   "default_test": {
+    "n": 55,
+    "win": 30.9,
+    "total": 14.8,
+    "avg": 0.268,
+    "t": 1.44,
+    "dd": 2.6
+   },
+   "default_full": {
+    "n": 219,
+    "win": 21.5,
+    "total": 23.9,
+    "avg": 0.109,
+    "t": 1.08,
+    "dd": 11.1
+   },
+   "default_full_stress": {
+    "n": 219,
+    "win": 21.0,
+    "total": 22.9,
+    "avg": 0.104,
+    "t": 1.03,
+    "dd": 11.5
+   },
+   "median_variant_test_avg": 0.568,
+   "variants": 4,
+   "buy_r": 20.5,
+   "sell_r": 0.0,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "ma_trend",
+   "symbol": "BTCUSD",
+   "tf": "1D",
+   "source": "Grayscale 2023 / classic MA rules",
+   "picked": "mode=sma50_long",
+   "tune": {
+    "n": 59,
+    "win": 23.7,
+    "total": 81.8,
+    "avg": 1.387,
+    "t": 1.69,
+    "dd": 4.9
+   },
+   "test": {
+    "n": 30,
+    "win": 16.7,
+    "total": 6.0,
+    "avg": 0.201,
+    "t": 0.93,
+    "dd": 1.8
+   },
+   "stress": {
+    "n": 30,
+    "win": 16.7,
+    "total": 5.9,
+    "avg": 0.197,
+    "t": 0.91,
+    "dd": 1.8
+   },
+   "gross": {
+    "n": 30,
+    "win": 16.7,
+    "total": 7.4,
+    "avg": 0.247,
+    "t": 1.09,
+    "dd": 1.6
+   },
+   "raw": {
+    "n": 30,
+    "win": 16.7,
+    "total": 6.1,
+    "avg": 0.205,
+    "t": 0.94,
+    "dd": 1.8
+   },
+   "test_from": "2024-03-04",
+   "test_to": "2026-12-10",
+   "data_from": "2017-09-18",
+   "default": "mode=sma50_long",
+   "default_test": {
+    "n": 30,
+    "win": 16.7,
+    "total": 6.0,
+    "avg": 0.201,
+    "t": 0.93,
+    "dd": 1.8
+   },
+   "default_full": {
+    "n": 90,
+    "win": 22.2,
+    "total": 92.2,
+    "avg": 1.025,
+    "t": 1.88,
+    "dd": 4.9
+   },
+   "default_full_stress": {
+    "n": 90,
+    "win": 22.2,
+    "total": 90.8,
+    "avg": 1.009,
+    "t": 1.85,
+    "dd": 5.0
+   },
+   "median_variant_test_avg": -0.197,
+   "variants": 4,
+   "buy_r": 6.0,
+   "sell_r": 0.0,
+   "spread_floor": 59.898,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "rsi2",
+   "symbol": "XAUUSD",
+   "tf": "1D",
+   "source": "Connors & Alvarez 2008",
+   "picked": "T=10, k=3.0",
+   "tune": {
+    "n": 140,
+    "win": 55.0,
+    "total": -6.4,
+    "avg": -0.046,
+    "t": -1.26,
+    "dd": 10.0
+   },
+   "test": {
+    "n": 50,
+    "win": 60.0,
+    "total": -1.9,
+    "avg": -0.037,
+    "t": -0.61,
+    "dd": 5.1
+   },
+   "stress": {
+    "n": 50,
+    "win": 60.0,
+    "total": -1.9,
+    "avg": -0.039,
+    "t": -0.63,
+    "dd": 5.1
+   },
+   "gross": {
+    "n": 50,
+    "win": 66.0,
+    "total": -0.2,
+    "avg": -0.003,
+    "t": -0.05,
+    "dd": 4.1
+   },
+   "raw": {
+    "n": 50,
+    "win": 60.0,
+    "total": -1.8,
+    "avg": -0.035,
+    "t": -0.58,
+    "dd": 5.0
+   },
+   "test_from": "2021-07-23",
+   "test_to": "2026-12-09",
+   "data_from": "2009-01-01",
+   "default": "T=10, k=3.0",
+   "default_test": {
+    "n": 50,
+    "win": 60.0,
+    "total": -1.9,
+    "avg": -0.037,
+    "t": -0.61,
+    "dd": 5.1
+   },
+   "default_full": {
+    "n": 190,
+    "win": 56.3,
+    "total": -8.2,
+    "avg": -0.043,
+    "t": -1.4,
+    "dd": 14.4
+   },
+   "default_full_stress": {
+    "n": 190,
+    "win": 56.3,
+    "total": -8.7,
+    "avg": -0.046,
+    "t": -1.48,
+    "dd": 14.7
+   },
+   "median_variant_test_avg": -0.015,
+   "variants": 4,
+   "buy_r": 0.2,
+   "sell_r": -2.1,
+   "spread_floor": 0.34,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "rsi2",
+   "symbol": "EURUSD",
+   "tf": "1D",
+   "source": "Connors & Alvarez 2008",
+   "picked": "T=5, k=2.0",
+   "tune": {
+    "n": 83,
+    "win": 65.1,
+    "total": -1.2,
+    "avg": -0.014,
+    "t": -0.24,
+    "dd": 7.4
+   },
+   "test": {
+    "n": 36,
+    "win": 66.7,
+    "total": 0.5,
+    "avg": 0.014,
+    "t": 0.17,
+    "dd": 3.4
+   },
+   "stress": {
+    "n": 36,
+    "win": 63.9,
+    "total": 0.3,
+    "avg": 0.009,
+    "t": 0.1,
+    "dd": 3.5
+   },
+   "gross": {
+    "n": 36,
+    "win": 66.7,
+    "total": 1.5,
+    "avg": 0.042,
+    "t": 0.51,
+    "dd": 3.0
+   },
+   "raw": {
+    "n": 36,
+    "win": 66.7,
+    "total": 0.7,
+    "avg": 0.02,
+    "t": 0.23,
+    "dd": 3.3
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "T=10, k=3.0",
+   "default_test": {
+    "n": 70,
+    "win": 58.6,
+    "total": -2.4,
+    "avg": -0.034,
+    "t": -0.7,
+    "dd": 4.0
+   },
+   "default_full": {
+    "n": 234,
+    "win": 59.0,
+    "total": -8.4,
+    "avg": -0.036,
+    "t": -1.29,
+    "dd": 10.8
+   },
+   "default_full_stress": {
+    "n": 234,
+    "win": 58.5,
+    "total": -9.1,
+    "avg": -0.039,
+    "t": -1.4,
+    "dd": 11.4
+   },
+   "median_variant_test_avg": -0.006,
+   "variants": 4,
+   "buy_r": -1.6,
+   "sell_r": 2.1,
+   "spread_floor": 0.00016,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "rsi2",
+   "symbol": "USDJPY",
+   "tf": "1D",
+   "source": "Connors & Alvarez 2008",
+   "picked": "T=5, k=2.0",
+   "tune": {
+    "n": 100,
+    "win": 65.0,
+    "total": 6.7,
+    "avg": 0.067,
+    "t": 1.07,
+    "dd": 2.5
+   },
+   "test": {
+    "n": 33,
+    "win": 60.6,
+    "total": -0.4,
+    "avg": -0.011,
+    "t": -0.09,
+    "dd": 3.9
+   },
+   "stress": {
+    "n": 33,
+    "win": 60.6,
+    "total": -0.5,
+    "avg": -0.016,
+    "t": -0.14,
+    "dd": 4.0
+   },
+   "gross": {
+    "n": 33,
+    "win": 63.6,
+    "total": 0.6,
+    "avg": 0.019,
+    "t": 0.16,
+    "dd": 3.7
+   },
+   "raw": {
+    "n": 33,
+    "win": 60.6,
+    "total": -0.2,
+    "avg": -0.006,
+    "t": -0.05,
+    "dd": 3.9
+   },
+   "test_from": "2020-08-28",
+   "test_to": "2026-12-09",
+   "data_from": "2006-01-01",
+   "default": "T=10, k=3.0",
+   "default_test": {
+    "n": 68,
+    "win": 63.2,
+    "total": -1.3,
+    "avg": -0.019,
+    "t": -0.31,
+    "dd": 4.2
+   },
+   "default_full": {
+    "n": 237,
+    "win": 62.4,
+    "total": 1.6,
+    "avg": 0.007,
+    "t": 0.23,
+    "dd": 4.2
+   },
+   "default_full_stress": {
+    "n": 237,
+    "win": 62.0,
+    "total": 0.6,
+    "avg": 0.003,
+    "t": 0.09,
+    "dd": 4.3
+   },
+   "median_variant_test_avg": -0.015,
+   "variants": 4,
+   "buy_r": -1.4,
+   "sell_r": 1.1,
+   "spread_floor": 0.022,
+   "candidate": false,
+   "default_holds": false
+  },
+  {
+   "strategy": "rsi2",
+   "symbol": "BTCUSD",
+   "tf": "1D",
+   "source": "Connors & Alvarez 2008",
+   "picked": "T=10, k=2.0",
+   "tune": {
+    "n": 125,
+    "win": 59.2,
+    "total": -8.1,
+    "avg": -0.065,
+    "t": -1.21,
+    "dd": 11.0
+   },
+   "test": {
+    "n": 56,
+    "win": 64.3,
+    "total": -1.2,
+    "avg": -0.022,
+    "t": -0.28,
+    "dd": 4.5
+   },
+   "stress": {
+    "n": 56,
+    "win": 64.3,
+    "total": -1.5,
+    "avg": -0.027,
+    "t": -0.35,
+    "dd": 4.6
+   },
+   "gross": {
+    "n": 56,
+    "win": 64.3,
+    "total": -0.2,
+    "avg": -0.003,
+    "t": -0.04,
+    "dd": 4.3
+   },
+   "raw": {
+    "n": 56,
+    "win": 64.3,
+    "total": -0.9,
+    "avg": -0.016,
+    "t": -0.21,
+    "dd": 4.4
+   },
+   "test_from": "2024-03-04",
+   "test_to": "2026-12-10",
+   "data_from": "2017-09-18",
+   "default": "T=10, k=3.0",
+   "default_test": {
+    "n": 55,
+    "win": 63.6,
+    "total": -3.1,
+    "avg": -0.056,
+    "t": -0.88,
+    "dd": 3.5
+   },
+   "default_full": {
+    "n": 167,
+    "win": 59.9,
+    "total": -11.1,
+    "avg": -0.066,
+    "t": -1.89,
+    "dd": 10.3
+   },
+   "default_full_stress": {
+    "n": 170,
+    "win": 59.4,
+    "total": -12.9,
+    "avg": -0.076,
+    "t": -2.16,
+    "dd": 12.0
+   },
+   "median_variant_test_avg": 0.005,
+   "variants": 4,
+   "buy_r": 2.4,
+   "sell_r": -3.7,
+   "spread_floor": 59.898,
+   "candidate": false,
+   "default_holds": false
+  }
+ ]
+}

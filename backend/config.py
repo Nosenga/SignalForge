@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     oanda_environment: str = "practice"      # practice | live
 
     # --- Signal engine -------------------------------------------------------
-    signal_symbols: str = "XAUUSD,EURUSD,USDJPY"
+    # EURUSD was dropped on 2026-12-12: it lost money on H4, H1 and M15 in reports/scale_out_study.md.
+    # Add it back here (or SIGNAL_SYMBOLS in .env) to re-enable it.
+    signal_symbols: str = "XAUUSD,USDJPY"
     # Timeframes to scan, comma separated: 15min, 30min, 1h, 4h.
     # Budget on the free plan: 3 symbols x (6 H4 + 24 H1 + 96 M15) = 378 calls/day of 800.
     signal_intervals: str = "4h,1h,15min"

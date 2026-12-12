@@ -17,6 +17,7 @@ os.environ.update({
     "TWELVEDATA_API_KEY": "",
     "FALLBACK_PROVIDER": "",
     "OANDA_API_TOKEN": "",
+    "SIGNAL_SYMBOLS": "XAUUSD,EURUSD,USDJPY",   # the tests still cover EURUSD (off by default live)
     "SIGNAL_INTERVALS": "1h,15min",
     "SKIP_WEEKEND_BARS": "false",
     "HTF_FILTER": "false",

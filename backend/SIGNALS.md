@@ -12,7 +12,8 @@
    ```
 4. Open http://127.0.0.1:8000/ for the dashboard (API docs at /docs).
 
-The server scans XAUUSD, EURUSD and USDJPY on H1 and M15 once at startup and then about
+The server scans XAUUSD and USDJPY (EURUSD is off by default since Dec 12, 2026: it lost money
+in `reports/scale_out_study.md`; add it to `SIGNAL_SYMBOLS` to bring it back) once at startup and then about
 90 seconds after every candle closes. "Scan now" on the dashboard runs it on demand (cached,
 so it doesn't waste API credits). Usage: 3 symbols x (6 H4 + 24 H1 + 96 M15) = about 378 of the
 free 800 calls/day. Each server restart costs up to 9 more.

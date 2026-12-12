@@ -53,6 +53,11 @@ async def _auto_scan_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    db = SessionLocal()
+    try:
+        signal_engine.retire_unscanned(db)      # no API calls needed, so do it even without a key
+    finally:
+        db.close()
     task = asyncio.create_task(_auto_scan_loop()) if settings.auto_scan else None
     yield
     if task:

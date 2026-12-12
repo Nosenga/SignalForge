@@ -37,6 +37,8 @@ class SignalOut(BaseModel):
     why_source: Optional[str] = None
     news_note: Optional[str] = None
     verdict: Optional[str] = None
+    result_detail: Optional[str] = None
+    tp1_hit: bool = False
     verdict_score: Optional[int] = None
     verdict_factors: Optional[list] = None
 

@@ -67,6 +67,14 @@ class Signal(Base):
         return self._payload().get("why_source")
 
     @property
+    def result_detail(self):
+        return (self._payload().get("result") or {}).get("detail")
+
+    @property
+    def tp1_hit(self):
+        return bool(self._payload().get("tp1_hit"))
+
+    @property
     def verdict(self):
         """Advisory insight verdict (Supportive / Mixed / Cautious). Never changed the signal."""
         return (self._payload().get("verdict") or {}).get("label")

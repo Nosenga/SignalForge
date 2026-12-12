@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/cryptoforge-candles.css">
 <style>
   /* SignalForge-specific layout on top of the TradeForge theme */
-  .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+  .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
   .subtitle { color:var(--text-2); font-size:.875rem; }
   .logo-mark { display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:10px; }
   .logo-sub { font-size:.75rem; font-weight:500; color:var(--text-3); letter-spacing:0; margin-left:.25rem; }
@@ -21,24 +21,10 @@
   .section { margin-top:1.5rem; }
   .section-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
   .section-title svg { color:var(--blue); }
-  .controls { display:flex; gap:.5rem; align-items:center; }
+  .section-sub { color:var(--text-3); font-size:.78rem; font-weight:500; margin-left:.25rem; }
+  .controls { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
   .controls .input { width:auto; min-width:11rem; }
-  .market-grid { display:grid; gap:1rem; grid-template-columns:1fr; }
-  @media (min-width:640px) { .market-grid { grid-template-columns:repeat(2,1fr); } }
-  @media (min-width:1024px) { .market-grid { grid-template-columns:repeat(3,1fr); } }
-  .mcard { padding:1.25rem; display:flex; flex-direction:column; gap:.75rem; }
-  .mcard-head { display:flex; justify-content:space-between; align-items:center; }
-  .sym { font-family:var(--font-mono); font-weight:700; font-size:1.05rem; }
-  .tf { color:var(--text-3); font-size:.75rem; font-weight:600; margin-left:.35rem; }
-  .kv { display:grid; grid-template-columns:auto 1fr; gap:.25rem 1rem; font-size:.8125rem; }
-  .kv span:nth-child(odd) { color:var(--text-3); }
-  .kv span:nth-child(even) { font-family:var(--font-mono); text-align:right; }
-  .sig-line { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-family:var(--font-mono); font-size:.8125rem; padding:.6rem .75rem; }
-  .notes { display:flex; flex-direction:column; gap:.2rem; color:var(--text-3); font-size:.75rem; }
   .empty { color:var(--text-3); text-align:center; padding:1.5rem; }
-  .why-row td { border-top:none; padding-top:0; color:var(--text-3); font-size:.78rem; line-height:1.45; }
-  .why-row .why-src { font-size:.68rem; opacity:.75; margin-left:.35rem; }
-  .news-list { display:flex; flex-wrap:wrap; gap:.4rem .9rem; color:var(--text-3); font-size:.78rem; margin-top:.35rem; }
   .err { color:var(--red); font-size:.8125rem; }
   .hist { margin-bottom:1rem; font-size:.8125rem; color:var(--text-2); border-style:dashed; }
   .foot-note { color:var(--text-3); font-size:.75rem; margin:.75rem 0 0; }
@@ -46,9 +32,88 @@
   .row-strong td { font-weight:700; background:rgba(59,130,246,.04); }
   .badge, .table td, .table th { white-space:nowrap; }
   .off { color:var(--text-3); font-size:.7rem; font-weight:500; margin-left:.35rem; }
-  .risk-box { margin-bottom:1.5rem; border-color:rgba(251,191,36,.3); background:rgba(251,191,36,.06); color:var(--text-2); font-size:.8125rem; }
+  .risk-box { margin-bottom:1.25rem; border-color:rgba(251,191,36,.3); background:rgba(251,191,36,.06); color:var(--text-2); font-size:.78rem; }
   .risk-box svg { color:var(--yellow); flex:none; margin-top:1px; }
   .footer-inner { max-width:80rem; margin:0 auto; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+
+  /* status chips + news */
+  .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; padding:.25rem .6rem; border-radius:9999px; font-size:.72rem;
+          color:var(--text-2); background:rgba(31,31,46,.55); border:1px solid rgba(31,31,46,.9); cursor:default; }
+  .chip .dot { width:7px; height:7px; border-radius:50%; background:var(--text-3); }
+  .chip.ok .dot { background:var(--green); box-shadow:0 0 8px rgba(0,230,118,.6); }
+  .chip.warn .dot { background:var(--yellow); }
+  .chip.bad .dot { background:var(--red); }
+  .news-list { display:flex; flex-wrap:wrap; gap:.35rem .9rem; color:var(--text-3); font-size:.76rem; margin-top:.5rem; }
+  .news-list b { color:var(--text-2); }
+
+  /* banner */
+  .banner { display:flex; gap:.6rem; align-items:center; padding:.75rem 1rem; border-radius:8px; font-size:.8125rem;
+            background:rgba(59,130,246,.07); border:1px solid rgba(59,130,246,.25); color:var(--text-2); margin-top:1.25rem; }
+
+  /* trade-now cards */
+  .trade-grid { display:grid; gap:1rem; grid-template-columns:1fr; }
+  @media (min-width:768px) { .trade-grid { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1200px) { .trade-grid { grid-template-columns:repeat(3,1fr); } }
+  .tcard { padding:1.1rem 1.2rem; display:flex; flex-direction:column; gap:.7rem; }
+  .tcard.held { opacity:.6; border-style:dashed; }
+  .tcard-head { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
+  .tcard-title { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .sym { font-family:var(--font-mono); font-weight:700; font-size:1.05rem; }
+  .tf { color:var(--text-3); font-size:.75rem; font-weight:600; }
+  .meta { color:var(--text-3); font-size:.72rem; }
+  .levels { display:grid; grid-template-columns:auto 1fr auto auto; gap:.3rem .6rem; align-items:center; font-size:.85rem; }
+  .levels .lab { color:var(--text-3); font-size:.75rem; }
+  .levels .val { font-family:var(--font-mono); font-weight:700; }
+  .levels .dist { color:var(--text-3); font-size:.7rem; font-family:var(--font-mono); text-align:right; }
+  .copy { background:none; border:1px solid rgba(31,31,46,.9); color:var(--text-3); border-radius:6px; padding:.15rem .45rem;
+          font-size:.7rem; cursor:pointer; }
+  .copy:hover { color:var(--text); border-color:var(--blue); }
+  .plan { font-size:.75rem; color:var(--text-2); background:rgba(59,130,246,.06); border-radius:6px; padding:.45rem .6rem; }
+  .why { font-size:.8rem; color:var(--text-2); line-height:1.45; }
+  .note { font-size:.76rem; color:var(--text-3); line-height:1.4; }
+  .note.warn { color:var(--yellow); }
+  details.more summary { cursor:pointer; color:var(--text-3); font-size:.75rem; }
+  details.more ul { margin:.4rem 0 0; padding-left:1rem; color:var(--text-3); font-size:.75rem; line-height:1.5; }
+  .held-tag { color:var(--yellow); font-weight:700; font-size:.78rem; }
+
+  /* market rows */
+  .mrow-table td { vertical-align:middle; }
+  .mrow-table .badge { cursor:help; }
+  .mgrid { display:grid; gap:1rem; grid-template-columns:1fr; margin-top:1rem; }
+  @media (min-width:640px) { .mgrid { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1024px) { .mgrid { grid-template-columns:repeat(3,1fr); } }
+  .mgrid[hidden] { display:none; }
+  .mcard { padding:1rem; display:flex; flex-direction:column; gap:.6rem; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:.2rem 1rem; font-size:.78rem; }
+  .kv span:nth-child(odd) { color:var(--text-3); }
+  .kv span:nth-child(even) { font-family:var(--font-mono); text-align:right; }
+  .notes { display:flex; flex-direction:column; gap:.2rem; color:var(--text-3); font-size:.72rem; }
+
+  /* signals table */
+  .sig-row { cursor:pointer; }
+  .sig-row:hover td { background:rgba(59,130,246,.04); }
+  .sig-row .caret { color:var(--text-3); font-size:.7rem; transition:transform .2s; display:inline-block; }
+  .sig-row.open .caret { transform:rotate(90deg); }
+  .detail-row td { white-space:normal; background:rgba(11,11,12,.25); font-size:.78rem; color:var(--text-2); line-height:1.5; }
+  .detail-grid { display:grid; gap:.75rem 1.5rem; grid-template-columns:1fr; padding:.25rem 0; }
+  @media (min-width:900px) { .detail-grid { grid-template-columns:1fr 1fr; } }
+  .detail-grid h4 { margin:0 0 .25rem; font-size:.72rem; color:var(--text-3); text-transform:uppercase; letter-spacing:.05em; }
+  .detail-grid ul { margin:0; padding-left:1rem; }
+
+  /* tabs */
+  .tabs { display:flex; gap:.25rem; flex-wrap:wrap; border-bottom:1px solid rgba(31,31,46,.8); margin-bottom:1rem; }
+  .tab { background:none; border:none; color:var(--text-3); padding:.6rem .9rem; font-weight:600; font-size:.85rem; cursor:pointer;
+         border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab.active { color:var(--text); border-bottom-color:var(--blue); }
+  .tabpane { display:none; } .tabpane.active { display:block; }
+
+  @media (max-width:640px) {
+    .levels { grid-template-columns:auto 1fr auto; } .levels .dist { display:none; }
+    .hide-sm { display:none; }
+    .nav-right .live span:last-child { display:none; }
+    .logo-sub { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -86,6 +151,7 @@
     <div>
       <h1 class="page-title">Signal <span class="gradient-text">Dashboard</span></h1>
       <div class="subtitle" id="engineMeta">Loading…</div>
+      <div class="chips" id="chips"></div>
       <div class="news-list" id="newsList"></div>
     </div>
   </div>
@@ -104,111 +170,145 @@
     <div class="glass glass-hover bento"><span class="stat-label">Next scan</span><span class="stat-value" id="statNext">–</span></div>
   </div>
 
-  <!-- Market overview -->
+  <div id="marketBanner"></div>
+
+  <!-- Trade now -->
   <section class="section">
     <div class="section-head">
       <h2 class="section-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        Market overview
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
+        Trade now <span class="section-sub">open signals to enter by hand in MetaTrader</span>
       </h2>
     </div>
-    <div class="market-grid" id="cards"></div>
+    <div class="trade-grid" id="tradeNow"></div>
   </section>
 
-  <!-- Signals -->
+  <!-- Market -->
+  <section class="section glass">
+    <div class="section-head">
+      <h2 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Market
+      </h2>
+      <div class="controls"><button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button></div>
+    </div>
+    <div class="table-wrap"><table class="table mrow-table">
+      <thead><tr><th>Symbol</th><th>H4</th><th>H1</th><th>M15</th><th class="num">Last close</th><th class="hide-sm">Waiting for</th></tr></thead>
+      <tbody id="marketRows"><tr><td colspan="6"><div class="skeleton" style="height:60px"></div></td></tr></tbody>
+    </table></div>
+    <div class="mgrid" id="cards" hidden></div>
+  </section>
+
+  <!-- Signals history -->
   <section class="section glass">
     <div class="section-head">
       <h2 class="section-title">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        Signals
+        All signals <span class="section-sub">click a row for the full breakdown</span>
       </h2>
       <div class="controls">
         <select class="input" id="statusFilter">
-          <option value="">All</option>
-          <option value="PENDING" selected>Open (pending)</option>
+          <option value="" selected>All</option>
+          <option value="PENDING">Open</option>
           <option value="WIN">Won (hit TP)</option>
           <option value="LOSS">Lost (hit SL)</option>
           <option value="EXPIRED">Expired</option>
-          <option value="CLOSED">Closed by you</option>
           <option value="HELD">Held back (news)</option>
+          <option value="CLOSED">Closed by you</option>
+          <option value="RETIRED">Retired (symbol switched off)</option>
         </select>
       </div>
     </div>
     <div class="table-wrap">
       <table class="table">
         <thead><tr>
-          <th>Time</th><th>Symbol</th><th>Side</th><th class="num">Entry</th><th class="num">Stop loss</th><th class="num">Take profit</th>
-          <th class="num">Lot</th><th>Strategy</th><th>Status</th><th></th>
+          <th></th><th>Time</th><th>Symbol</th><th>Side</th><th class="num">Entry</th><th class="num">Stop loss</th><th class="num">Take profit</th>
+          <th class="hide-sm">Setup</th><th class="hide-sm">Insight</th><th>Status</th>
         </tr></thead>
         <tbody id="signals"></tbody>
       </table>
     </div>
-    <p class="foot-note">Times are shown in your computer's time zone. Entry is the close of the signal candle; enter at market and check the spread.</p>
+    <p class="foot-note">Times are in your computer's time zone. Entry is the close of the signal candle; enter at market and check the spread.</p>
   </section>
 
-  <!-- Live results -->
+  <!-- Results (tabs) -->
   <section class="section glass">
     <div class="section-head">
       <h2 class="section-title">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-        Live results
+        Results
       </h2>
       <div class="controls">
         <span class="text-3" style="font-size:.8125rem" id="tgState">Telegram: –</span>
-        <button class="btn btn-ghost" id="tgBtn">Send test alert</button>
+        <button class="btn btn-ghost btn-sm" id="tgBtn">Send test alert</button>
       </div>
     </div>
-    <div id="liveStats"><div class="tile hist">Live signals are marked WIN, LOSS or EXPIRED automatically when price reaches TP or SL. Results show up here once the first one closes.</div></div>
-  </section>
-
-  <!-- Backfill -->
-  <section class="section glass">
-    <div class="section-head">
-      <h2 class="section-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
-        Past signals (backfill)
-      </h2>
-      <div class="controls">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="tabStrategy" role="tab">By setup</button>
+      <button class="tab" data-tab="tabVerdict" role="tab">By insight verdict</button>
+      <button class="tab" data-tab="tabBackfill" role="tab">Past signals (backfill)</button>
+    </div>
+    <div class="tabpane active" id="tabStrategy">
+      <div id="liveStats"><div class="tile hist">Live signals are marked WIN, LOSS or EXPIRED automatically when price reaches TP or SL. Results show up here once the first one closes.</div></div>
+    </div>
+    <div class="tabpane" id="tabVerdict">
+      <div id="verdictStats"><div class="tile hist">Each new signal gets an advisory verdict (Supportive, Mixed or Cautious). Once signals close, this shows whether the verdict actually separates winners from losers.</div></div>
+    </div>
+    <div class="tabpane" id="tabBackfill">
+      <div class="controls" style="margin-bottom:1rem">
         <select class="input" id="bfDays">
           <option value="7">Past week</option><option value="14">Past 2 weeks</option>
           <option value="21" selected>Past 3 weeks</option><option value="90">Past 3 months (H1/H4)</option>
         </select>
         <button class="btn btn-ghost" id="bfBtn">Show past signals</button>
       </div>
+      <div id="backfill"><div class="tile hist">Shows what the strategy would have signalled on past candles, and whether each would have hit TP or SL first. Historical only, never live trades.</div></div>
     </div>
-    <div id="backfill"><div class="tile hist">Shows what the strategy would have signalled on past candles, and whether each would have hit TP or SL first. Historical only, never live trades.</div></div>
   </section>
 </main>
 
 <footer class="footer">
   <div class="footer-inner">
     <span>Signal<span class="gradient-text">Forge</span> · part of TradeForge · signals for manual entry in MetaTrader</span>
-    <span class="mono">XAUUSD · USDJPY</span>
+    <span class="mono" id="footSymbols">XAUUSD · USDJPY</span>
   </div>
 </footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const fmtTime = (s) => s ? new Date(s.endsWith('Z') || s.includes('+') ? s : s + 'Z')
-  .toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '–';
+const toDate = (s) => new Date(s.endsWith('Z') || /[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z');
+const fmtTime = (s) => s ? toDate(s).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '–';
+const fmtShort = (s) => s ? toDate(s).toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit'}) : '–';
 const fmtClock = (s) => s ? new Date(s).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '–';
+const ago = (s) => { const m = Math.round((Date.now() - toDate(s)) / 60000);
+  return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TF = {'1h':'H1','15min':'M15','30min':'M30','4h':'H4'};
+const tfOf = (s) => TF[s.interval] || (s.strategy_name || '').split('_').pop();
+const setupName = (n) => { const p = (n || '').split('_'); p.pop();
+  return ({'EMA Pullback':'EMA pullback', 'EMA Trend':'EMA crossover', 'SMC Sweep':'Liquidity sweep'})[p.join(' ')] || p.join(' ') || n; };
 const sideBadge = (side) => side === 'BUY' ? '<span class="badge badge-green">▲ BUY</span>'
   : side === 'SELL' ? '<span class="badge badge-red">▼ SELL</span>' : '<span class="badge badge-yellow">● ' + esc(side || 'HOLD') + '</span>';
-const trendBadge = (t) => t === 'up' ? '<span class="badge badge-green">▲ Uptrend</span>'
-  : t === 'down' ? '<span class="badge badge-red">▼ Downtrend</span>' : '<span class="badge badge-yellow">● Flat</span>';
+const trendBadge = (t, title = '') => {
+  const tt = title ? ` title="${esc(title)}"` : '';
+  return t === 'up' ? `<span class="badge badge-green"${tt}>▲ Up</span>`
+    : t === 'down' ? `<span class="badge badge-red"${tt}>▼ Down</span>`
+    : t ? `<span class="badge badge-yellow"${tt}>● Flat</span>` : '<span class="text-3">–</span>'; };
 const statusBadge = (s) => {
   const r = s.result_r != null ? ` ${s.result_r > 0 ? '+' : ''}${s.result_r}R` : '';
-  if (s.status === 'PENDING') return '<span class="badge badge-blue">OPEN</span>';
+  if (s.status === 'PENDING') return `<span class="badge badge-blue">OPEN${s.tp1_hit ? ' · TP1 ✓' : ''}</span>`;
   if (s.status === 'WIN') return `<span class="badge badge-green">WIN${r}</span>`;
   if (s.status === 'LOSS') return `<span class="badge badge-red">LOSS${r}</span>`;
   if (s.status === 'HELD') return '<span class="badge badge-yellow" title="Inside a high-impact news window: not to be entered, not tracked">HELD · news</span>';
   if (s.status === 'EXPIRED') return `<span class="badge badge-yellow">EXPIRED${r}</span>`;
+  if (s.status === 'RETIRED') return '<span class="badge badge-yellow" title="Symbol or timeframe no longer scanned">RETIRED</span>';
   return '<span class="badge badge-yellow">' + esc(s.status) + '</span>';
 };
+const verdictBadge = (s) => !s.verdict ? '<span class="text-3">–</span>' :
+  `<span class="badge ${s.verdict === 'Supportive' ? 'badge-green' : s.verdict === 'Cautious' ? 'badge-red' : 'badge-yellow'}" title="Advisory only. ${esc((s.verdict_factors || []).join(' | '))}">🧭 ${esc(s.verdict)} ${s.verdict_score > 0 ? '+' : ''}${s.verdict_score}</span>`;
 const resultBadge = (r) => r === 'WIN' ? '<span class="badge badge-green">WIN</span>'
   : r === 'LOSS' ? '<span class="badge badge-red">LOSS</span>' : '<span class="badge badge-blue">OPEN</span>';
+const signed = (n, suffix = 'R') => `<span class="${n > 0 ? 'text-green' : n < 0 ? 'text-red' : ''}">${n > 0 ? '+' : ''}${n}${suffix}</span>`;
 
 function toast(msg, kind = 'info') {
   const icons = {success:'✓', error:'✕', info:'i', warning:'!'};
@@ -226,40 +326,204 @@ async function api(path, opts) {
   return body;
 }
 
-function skeletonCards(n) {
-  return Array.from({length:n}, () => `<div class="glass mcard"><div class="skeleton" style="height:20px;width:60%"></div>
-    <div class="skeleton" style="height:90px"></div><div class="skeleton" style="height:14px;width:80%"></div></div>`).join('');
+async function copyText(text, label) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {   // phones opening the dashboard over the LAN (http) have no clipboard API
+      const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    toast(`${label} ${text} copied`, 'success');
+  } catch (e) { toast('Copy failed: ' + e.message, 'error'); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.copy');
+  if (b) { e.stopPropagation(); copyText(b.dataset.v, b.dataset.l); }
+});
+
+// ------------------------------------------------------------------ status, chips, news
+function chip(state, label, title) { return `<span class="chip ${state}" title="${esc(title)}"><span class="dot"></span>${esc(label)}</span>`; }
+
+function renderChips(s) {
+  const out = [];
+  const usage = s.usage || {};
+  const p = usage[s.primary_provider] || {};
+  out.push(chip(s.configured ? 'ok' : 'bad', 'Prices: ' + (s.configured ? s.primary_provider : 'no key'),
+    s.configured ? `${p.calls_today ?? '?'} of ${p.per_day_limit ?? '?'} calls used today` : 'Add TWELVEDATA_API_KEY to backend/.env'));
+  const n = s.news || {};
+  out.push(n.mode === 'off' ? chip('', 'News guard: off', 'NEWS_GUARD=off in .env')
+    : chip(n.usable ? 'ok' : 'bad', `News: ${n.usable ? n.mode : 'calendar down'}`,
+      n.usable ? `ForexFactory calendar, updated ${n.fetched_at ? fmtTime(n.fetched_at) : '–'}` : (n.error || 'No calendar data: check ForexFactory yourself')));
+  const l = s.llm || {};
+  out.push(!l.enabled ? chip('', 'AI notes: off (rule-based)', 'Set LLM_PROVIDER and LLM_API_KEY in .env (see SIGNALS.md)')
+    : chip(l.last_error || l.cooling_down ? 'warn' : 'ok', `AI notes: ${l.provider}`,
+      l.last_error ? `Using rule-based text: ${l.last_error}` : `${l.calls_today} of ${l.max_calls_per_day} calls today`));
+  const pos = s.positioning || {};
+  const perr = pos.errors || {};
+  out.push(chip(perr.cot ? 'bad' : pos.cot_updated ? 'ok' : '', 'COT: ' + (perr.cot ? 'down' : pos.cot_updated ? 'on' : 'waiting'),
+    perr.cot || (pos.cot_updated ? 'CFTC positioning, fetched ' + fmtTime(pos.cot_updated) : 'Fetched with the first new signal')));
+  out.push(!pos.sentiment_configured ? chip('', 'Retail sentiment: off', 'Optional: free Myfxbook account in .env (see SIGNALS.md)')
+    : chip(perr.sentiment ? 'bad' : 'ok', 'Retail sentiment: ' + (perr.sentiment ? 'error' : 'on'), perr.sentiment || 'Myfxbook community outlook'));
+  out.push(chip(s.telegram ? 'ok' : '', 'Telegram: ' + (s.telegram ? 'on' : 'off'), s.telegram ? 'Alerts are sent to your chat' : 'See SIGNALS.md to set it up'));
+  $('chips').innerHTML = out.join('');
 }
 
-function renderCards(results) {
-  if (!results.length) { $('cards').innerHTML = '<div class="glass empty" style="grid-column:1/-1">No scan yet. Add your API key and press “Scan now”.</div>'; return; }
+function renderNews(n) {
+  if (!n || n.mode === 'off') { $('newsList').innerHTML = ''; return; }
+  if (!n.usable) { $('newsList').innerHTML = '<span class="text-yellow">News calendar unavailable: check ForexFactory before entering</span>'; return; }
+  const items = (n.upcoming || []).slice(0, 6).map(e => `<span>📰 ${fmtShort(e.time)} <b>${esc(e.currency)}</b> ${esc(e.title)}</span>`).join('');
+  $('newsList').innerHTML = items || '<span>📰 No high-impact news for your symbols in the next 24h</span>';
+}
+
+// ------------------------------------------------------------------ market
+let lastResults = [];
+function marketClosed(results) {
+  const ok = results.filter(r => r.status !== 'error');
+  return ok.length > 0 && ok.every(r => (r.note || '').includes('old'));
+}
+
+function renderMarket(results) {
+  lastResults = results;
+  if (!results.length) {
+    $('marketRows').innerHTML = '<tr><td colspan="6" class="empty">No scan yet. Add your API key and press “Scan now”.</td></tr>';
+    $('marketBanner').innerHTML = ''; $('cards').innerHTML = ''; return;
+  }
+  const closed = marketClosed(results);
+  const latest = results.map(r => r.bar_close).filter(Boolean).sort().pop();
+  $('marketBanner').innerHTML = closed ? `<div class="banner">🌙 <span><b>Market closed.</b> Last candle closed ${fmtTime(latest)}. New signals start again when the market reopens (Sunday night / Monday).</span></div>` : '';
+  const bySym = {};
+  results.forEach(r => (bySym[r.symbol] = bySym[r.symbol] || {})[r.timeframe || TF[r.interval]] = r);
+  $('marketRows').innerHTML = Object.entries(bySym).map(([sym, tfs]) => {
+    const cell = (tf) => { const r = tfs[tf]; if (!r) return '<td><span class="text-3">–</span></td>';
+      if (r.error) return `<td><span class="badge badge-red" title="${esc(r.error)}">Error</span></td>`;
+      return `<td>${trendBadge(r.trend, (r.reason || '') + (r.indicators ? ` · RSI ${r.indicators.rsi14}` : ''))}</td>`; };
+    const main = tfs.H1 || tfs.H4 || tfs.M15 || {};
+    const close = (main.indicators || {}).close;
+    const waiting = [...new Set(Object.values(tfs).map(r => r.reason).filter(Boolean))][0] || '';
+    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('H4')}${cell('H1')}${cell('M15')}
+      <td class="num mono">${close ?? '–'}</td><td class="hide-sm text-3" style="white-space:normal;font-size:.78rem">${esc(waiting)}</td></tr>`;
+  }).join('');
   $('cards').innerHTML = results.map(r => {
     const i = r.indicators || {};
-    const sig = r.side ? `<div class="tile sig-line">${sideBadge(r.side)} <span class="text-3">${esc(r.setup)}</span> ${r.entry} · SL ${r.sl} · TP ${r.tp}${r.held ? ' <span class="badge badge-yellow">HELD · news</span>' : ''}</div>` : '';
-    const smcSig = r.smc ? `<div class="tile sig-line">${sideBadge(r.smc.side)} <span class="text-3">smc</span> ${r.smc.entry} · SL ${r.smc.sl} · TP ${r.smc.tp}${r.smc.held ? ' <span class="badge badge-yellow">HELD · news</span>' : ''}</div>` : '';
-    return `<div class="glass glass-hover mcard content-fade-in">
-      <div class="mcard-head"><span><span class="sym">${esc(r.symbol)}</span><span class="tf">${esc(r.timeframe || r.interval)}</span></span>
+    const note = closed ? (r.note || '').replace(/;?\s*Latest candle is old[^;]*/,'').trim() : r.note;
+    return `<div class="glass mcard">
+      <div style="display:flex;justify-content:space-between"><span><span class="sym">${esc(r.symbol)}</span> <span class="tf">${esc(r.timeframe || r.interval)}</span></span>
         ${r.error ? '<span class="badge badge-red">Error</span>' : trendBadge(r.trend)}</div>
       ${r.error ? `<div class="err">${esc(r.error)}</div>` : `
-      <div class="kv">
-        <span>Close</span><span>${i.close}</span>
-        <span>EMA 20 / 50</span><span>${i.ema20} / ${i.ema50}</span>
-        <span>EMA 200</span><span>${i.ema200}</span>
-        <span>RSI 14</span><span>${i.rsi14}</span>
-        <span>ATR 14</span><span>${i.atr14}</span>
-      </div>
-      ${sig}${smcSig}
-      <div class="notes">
-        <span>EMA: ${esc(r.reason)}</span>
-        <span>SMC: ${esc(r.smc_state || '–')}</span>
-        ${r.htf_trend ? `<span>H4 trend: <span class="${r.htf_trend === 'up' ? 'text-green' : r.htf_trend === 'down' ? 'text-red' : 'text-yellow'}">${esc(r.htf_trend)}</span> (M15/H1 trades only with it)</span>` : ''}
-        ${r.note ? `<span class="text-yellow">${esc(r.note)}</span>` : ''}
-        <span>Candle closed ${fmtTime(r.bar_close)} · ${esc(r.provider)}</span>
-      </div>`}
-    </div>`;
-  }).join('');
+      <div class="kv"><span>Close</span><span>${i.close}</span><span>EMA 20 / 50</span><span>${i.ema20} / ${i.ema50}</span>
+        <span>EMA 200</span><span>${i.ema200}</span><span>RSI 14</span><span>${i.rsi14}</span><span>ATR 14</span><span>${i.atr14}</span></div>
+      <div class="notes"><span>EMA: ${esc(r.reason)}</span><span>SMC: ${esc(r.smc_state || '–')}</span>
+        ${r.htf_trend ? `<span>H4 trend: ${esc(r.htf_trend)} (M15/H1 trade only with it)</span>` : ''}
+        ${note ? `<span class="text-yellow">${esc(note)}</span>` : ''}
+        <span>Candle closed ${fmtTime(r.bar_close)} · ${esc(r.provider)}</span></div>`}
+    </div>`; }).join('');
 }
 
+$('detailsBtn').onclick = () => {
+  const c = $('cards'); c.hidden = !c.hidden;
+  $('detailsBtn').textContent = c.hidden ? 'Show indicator details' : 'Hide indicator details';
+};
+
+// ------------------------------------------------------------------ trade now
+function levelRow(label, v, entry, cls = '') {
+  if (v == null) return '';
+  const d = Math.abs(v - entry);
+  return `<span class="lab">${label}</span><span class="val ${cls}">${v}</span>
+    <span class="dist">${label === 'Entry' ? '' : '±' + +d.toFixed(5)}</span>
+    <button class="copy" data-v="${v}" data-l="${label}" title="Copy ${label}">copy</button>`;
+}
+
+function tradeCard(s) {
+  const held = s.status === 'HELD';
+  const factors = (s.verdict_factors || []).filter(f => !f.startsWith('News:'));
+  const plan = s.tp1_price != null
+    ? `<div class="plan">${s.tp1_hit ? '✓ TP1 reached: half banked, stop moved to entry. ' : ''}Plan: close half at <b>TP1</b>, move the stop to entry, let the rest run to <b>TP2</b>.</div>` : '';
+  return `<div class="glass tcard content-fade-in ${held ? 'held' : ''}">
+    <div class="tcard-head">
+      <div><div class="tcard-title">${sideBadge(s.side)}<span class="sym">${esc(s.symbol)}</span><span class="tf">${esc(tfOf(s))}</span></div>
+        <div class="meta">${esc(setupName(s.strategy_name))} · ${fmtTime(s.timestamp)} (${ago(s.timestamp)})</div></div>
+      ${verdictBadge(s)}
+    </div>
+    ${held ? '<div class="held-tag">⏸ Held back for news: do not enter</div>' : ''}
+    <div class="levels">
+      ${levelRow('Entry', s.entry_price, s.entry_price)}
+      ${levelRow('SL', s.sl_price, s.entry_price, 'text-red')}
+      ${s.tp1_price != null ? levelRow('TP1', s.tp1_price, s.entry_price, 'text-green') + levelRow('TP2', s.tp_price, s.entry_price, 'text-green')
+        : levelRow('TP', s.tp_price, s.entry_price, 'text-green')}
+    </div>
+    ${plan}
+    ${s.why ? `<div class="why">💡 ${esc(s.why)}${s.why_source && s.why_source !== 'rules' ? ` <span class="meta">(AI note, explains only)</span>` : ''}</div>` : ''}
+    ${s.news_note ? `<div class="note ${/held|care|unavailable/.test(s.news_note) ? 'warn' : ''}">📰 ${esc(s.news_note)}</div>` : ''}
+    ${s.why_caution && s.why_caution !== s.news_note ? `<div class="note warn">⚠ ${esc(s.why_caution)}</div>` : ''}
+    ${factors.length ? `<details class="more"><summary>Why the insight says ${esc(s.verdict)}</summary><ul>${factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul></details>` : ''}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
+      <span class="meta">Lot ${s.lot_size} · check the spread first</span>
+      ${held ? '' : `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>`}
+    </div>
+  </div>`;
+}
+
+function renderTradeNow(rows) {
+  const open = rows.filter(s => s.status === 'PENDING');
+  const held = rows.filter(s => s.status === 'HELD' && Date.now() - toDate(s.timestamp) < 24 * 3600e3);
+  $('statOpen').textContent = open.length;
+  const cards = [...open, ...held].map(tradeCard).join('');
+  $('tradeNow').innerHTML = cards || `<div class="glass empty" style="grid-column:1/-1">No open signals right now. Setups only fire when all their rules line up, so quiet periods are normal. New ones also arrive in Telegram.</div>`;
+}
+
+// ------------------------------------------------------------------ signals table
+const openRows = new Set();
+function detailRow(s) {
+  const li = (arr) => arr.length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="text-3">–</span>';
+  const result = s.status === 'PENDING' ? (s.tp1_hit ? 'Open, TP1 reached (stop at entry)' : 'Open')
+    : s.status === 'HELD' ? 'Held back for news, never tracked'
+    : `${s.status}${s.result_r != null ? ` (${s.result_r > 0 ? '+' : ''}${s.result_r}R)` : ''}${s.exit_price != null ? ` at ${s.exit_price}` : ''}${s.closed_at ? ', ' + fmtTime(s.closed_at) : ''}${s.result_detail ? ' · ' + s.result_detail : ''}`;
+  return `<tr class="detail-row"><td></td><td colspan="9"><div class="detail-grid">
+    <div><h4>Why</h4>${s.why ? esc(s.why) + (s.why_source && s.why_source !== 'rules' ? ` <span class="text-3">(AI note via ${esc(s.why_source)})</span>` : '') : '<span class="text-3">No explanation (signal is older than the feature)</span>'}
+      ${s.why_caution && s.why_caution !== s.news_note ? `<div class="text-yellow" style="margin-top:.25rem">⚠ ${esc(s.why_caution)}</div>` : ''}</div>
+    <div><h4>Insight verdict (advisory)</h4>${s.verdict ? verdictBadge(s) + li(s.verdict_factors || []) : '<span class="text-3">None</span>'}</div>
+    <div><h4>News</h4>${s.news_note ? esc(s.news_note) : '<span class="text-3">–</span>'}</div>
+    <div><h4>Plan and result</h4>${s.tp1_price != null ? `TP1 ${s.tp1_price}: close half, stop to entry; TP2 ${s.tp_price}: the rest.<br>` : `TP ${s.tp_price}, SL ${s.sl_price}.<br>`}${esc(result)}
+      <div class="text-3">${esc(s.strategy_name)} · lot ${s.lot_size}</div></div>
+  </div></td></tr>`;
+}
+
+function renderSignals(rows) {
+  $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="sig-row ${openRows.has(s.id) ? 'open' : ''}" data-id="${s.id}">
+      <td><span class="caret">▶</span></td>
+      <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)} <span class="tf">${esc(tfOf(s))}</span></td><td>${sideBadge(s.side)}</td>
+      <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td>
+      <td class="num text-green">${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}</td>
+      <td class="hide-sm">${esc(setupName(s.strategy_name))}</td><td class="hide-sm">${verdictBadge(s)}</td>
+      <td>${statusBadge(s)}</td>
+    </tr>${openRows.has(s.id) ? detailRow(s) : ''}`).join('')
+    : '<tr><td colspan="10" class="empty">No signals with this status.</td></tr>';
+}
+
+let signalRows = [];
+$('signals').addEventListener('click', (e) => {
+  const tr = e.target.closest('.sig-row'); if (!tr) return;
+  const id = +tr.dataset.id;
+  openRows.has(id) ? openRows.delete(id) : openRows.add(id);
+  renderSignals(filtered());
+});
+const filtered = () => { const f = $('statusFilter').value; return f ? signalRows.filter(s => s.status === f) : signalRows; };
+$('statusFilter').onchange = () => renderSignals(filtered());
+
+async function loadSignals() {
+  try {
+    signalRows = (await api('/api/signals')).sort((a, b) => toDate(b.timestamp) - toDate(a.timestamp));
+    renderTradeNow(signalRows);
+    renderSignals(filtered());
+  } catch (e) { toast('Could not load signals: ' + e.message, 'error'); }
+}
+
+async function closeSignal(id) {
+  try { await api(`/api/signals/${id}/close`, {method:'POST'}); toast('Signal marked closed', 'success'); loadSignals(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+// ------------------------------------------------------------------ status loop
 async function loadStatus() {
   try {
     const s = await api('/api/engine/status');
@@ -268,121 +532,78 @@ async function loadStatus() {
     $('statCalls').innerHTML = td.calls_today !== undefined ? `${td.calls_today}<span class="text-3" style="font-size:1rem"> / ${td.per_day_limit}</span>` : '–';
     $('statNext').textContent = fmtClock(s.next_scan_at);
     $('tgState').innerHTML = s.telegram ? 'Telegram: <span class="text-green">on</span>' : 'Telegram: <span class="text-3">off (see SIGNALS.md)</span>';
+    $('footSymbols').textContent = (s.symbols || []).join(' · ');
     const prevTracked = window.__tracked || '';
     const nowTracked = JSON.stringify(s.last_tracked || []);
     if (prevTracked && nowTracked !== prevTracked) (s.last_tracked || []).forEach(t => toast(`${t.result}: ${t.side} ${t.symbol} ${t.timeframe} (${t.r > 0 ? '+' : ''}${t.r}R)`, t.result === 'WIN' ? 'success' : t.result === 'LOSS' ? 'error' : 'warning'));
     window.__tracked = nowTracked;
     $('engineMeta').textContent = s.configured
-      ? `${s.intervals.map(i => TF[i] || i).join(' + ')} · SL ${s.sl_atr_mult}×ATR · RR 1:${s.risk_reward}${s.htf_filter ? ' · ' + (TF[s.htf_filter] || s.htf_filter) + ' trend filter' : ''} · ${s.primary_provider}${s.fallback_provider ? ' → ' + s.fallback_provider : ''}`
+      ? `${s.symbols.join(', ')} · ${s.intervals.map(i => TF[i] || i).join(' + ')} · SL ${s.sl_atr_mult}×ATR · RR 1:${s.risk_reward}${s.htf_filter ? ' · ' + (TF[s.htf_filter] || s.htf_filter) + ' trend filter' : ''}`
       : 'No API key set: add TWELVEDATA_API_KEY to backend/.env and restart the server.';
     $('liveDot').className = 'status-dot ' + (s.configured ? 'status-dot-green' : 'status-dot-yellow');
     $('liveText').textContent = s.configured ? (s.last_scan_at ? 'Live · scanned ' + fmtClock(s.last_scan_at) : 'Live · first scan running') : 'No API key';
-    renderNews(s.news, s.llm);
-    if (s.last_results.length || !s.configured) renderCards(s.last_results);
+    renderChips(s); renderNews(s.news);
+    if (s.last_results.length || !s.configured) renderMarket(s.last_results);
   } catch (e) {
     $('engineMeta').textContent = 'Backend not reachable: ' + e.message;
     $('liveDot').className = 'status-dot status-dot-red'; $('liveText').textContent = 'Offline';
   }
 }
 
-const verdictBadge = (s) => !s.verdict ? '' :
-  `<span class="badge ${s.verdict === 'Supportive' ? 'badge-green' : s.verdict === 'Cautious' ? 'badge-red' : 'badge-yellow'}" title="${esc((s.verdict_factors || []).join('\n'))}">🧭 ${esc(s.verdict)} ${s.verdict_score > 0 ? '+' : ''}${s.verdict_score}</span> `;
-
-function whyRow(s) {
-  if (!s.why && !s.news_note && !s.verdict) return '';
-  const factors = (s.verdict_factors || []).filter(f => !f.startsWith('News:'));
-  const verdictLine = s.verdict ? `<br>${verdictBadge(s)}<span class="why-src">advisory, can't change the signal</span>${factors.length ? '<br>' + factors.map(f => '· ' + esc(f)).join('<br>') : ''}` : '';
-  const src = s.why_source && s.why_source !== 'rules' ? `<span class="why-src">AI note (${esc(s.why_source)}), explains only</span>` : '';
-  const caution = s.why_caution && s.why_caution !== s.news_note ? `<br><span class="text-yellow">⚠ ${esc(s.why_caution)}</span>` : '';
-  const newsLine = s.news_note ? `<br>📰 ${esc(s.news_note)}` : '';
-  return `<tr class="why-row"><td></td><td colspan="9">${s.why ? '💡 ' + esc(s.why) + src : ''}${newsLine}${caution}${verdictLine}</td></tr>`;
-}
-
-function renderNews(n, llm) {
-  if (!n) { $('newsList').innerHTML = ''; return; }
-  const ai = llm && llm.enabled ? `Explanations: ${esc(llm.provider)}${llm.last_error ? ' <span class="text-yellow">(using rule-based text: ' + esc(llm.last_error) + ')</span>' : ''}`
-    : 'Explanations: rule-based';
-  if (n.mode === 'off') { $('newsList').innerHTML = `<span>News guard: off</span><span>${ai}</span>`; return; }
-  const items = (n.upcoming || []).slice(0, 6).map(e => `<span>📰 ${fmtTime(e.time)} <b>${esc(e.currency)}</b> ${esc(e.title)}</span>`).join('');
-  const state = !n.usable ? '<span class="text-yellow">News calendar unavailable: check ForexFactory yourself</span>'
-    : items || '<span>No high-impact news for your symbols in the next 24h</span>';
-  $('newsList').innerHTML = `<span>News guard: ${esc(n.mode)}</span>${state}<span>${ai}</span>`;
-}
-
-async function loadSignals() {
-  const status = $('statusFilter').value;
-  try {
-    const rows = await api('/api/signals' + (status ? `?status=${status}` : ''));
-    if (status === 'PENDING') $('statOpen').textContent = rows.length;
-    else api('/api/signals?status=PENDING').then(r => $('statOpen').textContent = r.length).catch(() => {});
-    $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="content-fade-in">
-        <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)}</td><td>${sideBadge(s.side)}</td>
-        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp1_price != null ? `<span title="TP1: close half, move SL to entry">TP1 ${s.tp1_price}</span><br>TP2 ` : ''}${s.tp_price}</td><td class="num">${s.lot_size}</td>
-        <td>${esc(s.strategy_name)}</td>
-        <td>${statusBadge(s)}</td>
-        <td>${s.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>` : ''}</td>
-      </tr>${whyRow(s)}`).join('') : '<tr><td colspan="10" class="empty">No signals yet. Setups only fire when all their rules line up, so quiet periods are normal.</td></tr>';
-  } catch (e) { toast('Could not load signals: ' + e.message, 'error'); }
-}
+// ------------------------------------------------------------------ results tabs
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('active', p.id === t.dataset.tab));
+});
 
 async function loadStats() {
   try {
     const st = await api('/api/signals/stats');
     const all = st.summary.find(g => g.strategy === 'ALL');
     $('statResults').innerHTML = all
-      ? `<span class="${all.net_r > 0 ? 'text-green' : all.net_r < 0 ? 'text-red' : ''}">${all.net_r > 0 ? '+' : ''}${all.net_r}R</span><span class="text-3" style="font-size:1rem"> · ${all.wins}W ${all.losses}L</span>`
+      ? `${signed(all.net_r)}<span class="text-3" style="font-size:1rem"> · ${all.wins}W ${all.losses}L</span>`
       : '<span class="text-3" style="font-size:1rem">none closed yet</span>';
-    if (!st.summary.length) return;
-    $('liveStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Setup</th><th class="num">Closed</th><th class="num">Wins (TP)</th><th class="num">Losses (SL)</th><th class="num">Expired</th><th class="num">Win rate</th><th class="num">Net</th></tr></thead><tbody>
+    if (st.summary.length) $('liveStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Setup</th><th class="num">Closed</th><th class="num">Wins (TP)</th><th class="num">Losses (SL)</th><th class="num">Expired</th><th class="num">Win rate</th><th class="num">Net</th></tr></thead><tbody>
       ${st.summary.map(g => `<tr class="${g.strategy === 'ALL' ? 'row-strong' : ''}"><td>${esc(g.strategy === 'ALL' ? 'All live signals' : g.strategy)}</td>
         <td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td><td class="num">${g.expired}</td>
-        <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td>
-        <td class="num ${g.net_r > 0 ? 'text-green' : g.net_r < 0 ? 'text-red' : ''}">${g.net_r > 0 ? '+' : ''}${g.net_r}R</td></tr>`).join('')}
+        <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('')}
       </tbody></table></div>
-      <p class="foot-note">${st.open} still open. Results use the same candles as the signals (mid prices), so your broker's fills and spread will differ a little. A few weeks of results is still a small sample.</p>`;
-    const vs = await api('/api/signals/verdict-stats');
-    if (vs.groups.length) $('liveStats').innerHTML += `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Insight verdict</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Win rate</th><th class="num">Avg</th><th class="num">Net</th></tr></thead><tbody>
-      ${vs.groups.map(g => `<tr><td>🧭 ${esc(g.verdict)}</td><td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td>
-        <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${g.avg_r > 0 ? '+' : ''}${g.avg_r}R</td>
-        <td class="num ${g.net_r > 0 ? 'text-green' : g.net_r < 0 ? 'text-red' : ''}">${g.net_r > 0 ? '+' : ''}${g.net_r}R</td></tr>`).join('')}
-      </tbody></table></div><p class="foot-note">${esc(vs.note)}</p>`;
+      <p class="foot-note">${st.open} still open. Results use the same candles as the signals (mid prices), so your broker's fills and spread will differ a little. Held and retired signals are not counted. A few weeks of results is still a small sample.</p>`;
   } catch (e) { /* stats are optional */ }
+  try {
+    const vs = await api('/api/signals/verdict-stats');
+    if (vs.groups.length) $('verdictStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Insight verdict</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Win rate</th><th class="num">Avg</th><th class="num">Net</th></tr></thead><tbody>
+      ${vs.groups.map(g => `<tr><td>🧭 ${esc(g.verdict)}</td><td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td>
+        <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.avg_r)}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('')}
+      </tbody></table></div><p class="foot-note">${esc(vs.note)}</p>`;
+  } catch (e) { /* optional */ }
 }
 
 $('tgBtn').onclick = async () => {
-  const btn = $('tgBtn'); btn.disabled = true;
-  try { await api('/api/telegram/test', {method:'POST'}); toast('Test alert sent to Telegram', 'success'); }
+  try { await api('/api/telegram/test', {method:'POST'}); toast('Test message sent to Telegram', 'success'); }
   catch (e) { toast(e.message, 'error'); }
-  finally { btn.disabled = false; }
 };
-
-async function closeSignal(id) {
-  try { await api(`/api/signals/${id}/close`, {method:'POST'}); toast('Signal marked closed', 'success'); loadSignals(); }
-  catch (e) { toast(e.message, 'error'); }
-}
 
 $('scanBtn').onclick = async () => {
   const btn = $('scanBtn'), html = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<span class="animate-spin" style="display:inline-block">⟳</span> Scanning…';
   try {
     const r = await api('/api/scan', {method:'POST'});
-    renderCards(r.results); await loadSignals(); await loadStatus(); await loadStats();
+    renderMarket(r.results); await loadSignals(); await loadStatus(); await loadStats();
     const fresh = r.results.filter(x => x.new || (x.smc && x.smc.new)).length;
     const errs = r.results.filter(x => x.status === 'error').length;
     toast(fresh ? `${fresh} new signal${fresh > 1 ? 's' : ''}` : 'Scan done, no new signals', fresh ? 'success' : 'info');
-    if (errs) toast(`${errs} symbol/timeframe scan${errs > 1 ? 's' : ''} failed, see the cards`, 'warning');
+    if (errs) toast(`${errs} symbol/timeframe scan${errs > 1 ? 's' : ''} failed: see the Market section`, 'warning');
   }
   catch (e) { toast(e.message, 'error'); }
   finally { btn.disabled = false; btn.innerHTML = html; }
 };
-$('statusFilter').onchange = loadSignals;
 
 function renderBackfill(b) {
   const sum = b.summary.map(g => `<tr class="${['ALL','ACTIVE'].includes(g.strategy) ? 'row-strong' : ''}">
       <td>${esc(g.strategy === 'ALL' ? 'All setups' : g.strategy === 'ACTIVE' ? 'Live setups only' : g.strategy)}${g.active ? '' : '<span class="off">(off)</span>'}</td>
       <td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td><td class="num">${g.open}</td>
-      <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td>
-      <td class="num ${g.net_r > 0 ? 'text-green' : g.net_r < 0 ? 'text-red' : ''}">${g.net_r > 0 ? '+' : ''}${g.net_r}R</td></tr>`).join('');
+      <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('');
   const rows = b.signals.map(s => `<tr>
       <td>${fmtTime(s.time)}</td><td class="mono">${esc(s.symbol)}</td><td>${esc(s.timeframe)}</td><td>${sideBadge(s.side)}</td>
       <td>${esc(s.setup)}${s.active ? '' : '<span class="off">(off)</span>'}</td>
@@ -407,7 +628,7 @@ $('bfBtn').onclick = async () => {
   finally { btn.disabled = false; btn.textContent = 'Show past signals'; }
 };
 
-$('cards').innerHTML = skeletonCards(6);
+$('tradeNow').innerHTML = '<div class="glass tcard"><div class="skeleton" style="height:140px"></div></div>';
 loadStatus(); loadSignals(); loadStats();
 setInterval(() => { loadStatus(); loadSignals(); loadStats(); }, 60000);
 </script>

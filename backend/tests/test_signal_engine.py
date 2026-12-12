@@ -562,6 +562,27 @@ class TrackingTests(unittest.TestCase):
             self.assertFalse(notifier.send("hi"))
 
 
+class RetireTests(unittest.TestCase):
+    """Open signals for a symbol that is no longer scanned are retired, not left OPEN forever."""
+    setUp, tearDown, _signal = TrackingTests.setUp, TrackingTests.tearDown, TrackingTests._signal
+
+    def test_retire_unscanned_symbol(self):
+        sig = self._signal()                      # EURUSD 1h, open
+        self.eng.symbols = ["XAUUSD", "USDJPY"]   # EURUSD switched off
+        self.assertEqual(self.eng.retire_unscanned(self.db), 1)
+        self.db.refresh(sig)
+        self.assertEqual(sig.status, "RETIRED")
+        self.assertIn("no longer scanned", sig.result_detail)
+        self.assertEqual(self.eng.live_stats(self.db)["open"], 0)
+        self.assertEqual(self.eng.live_stats(self.db)["summary"], [])   # not counted as a result
+
+    def test_scanned_symbol_is_kept(self):
+        sig = self._signal()
+        self.assertEqual(self.eng.retire_unscanned(self.db), 0)       # EURUSD 1h is still scanned in tests
+        self.db.refresh(sig)
+        self.assertEqual(sig.status, "PENDING")
+
+
 class FilterTests(unittest.TestCase):
     def test_drop_weekend(self):
         from market_data.base import drop_weekend
@@ -598,7 +619,9 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(client.get("/api/backfill").status_code, 400)
             self.assertEqual(client.post("/api/telegram/test").status_code, 400)
             self.assertIn("summary", client.get("/api/signals/stats").json())
-            self.assertIn("Past signals", client.get("/").text)
+            page = client.get("/").text
+            self.assertIn("Past signals", page)
+            self.assertIn("Trade now", page)
             css = client.get("/static/tradeforge-theme.css")
             self.assertEqual(css.status_code, 200)
             self.assertIn("--grad-primary", css.text)

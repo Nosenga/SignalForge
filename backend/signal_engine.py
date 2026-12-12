@@ -161,6 +161,7 @@ class SignalEngine:
                 for symbol in self.symbols
             ]
             self._enrich(db, results, now)
+            self.retire_unscanned(db, now)
             self.last_scan_at = now
             self.last_results = {f"{r['symbol']}|{r['interval']}": r for r in results}
             tracked = self.track_open(db, now)
@@ -268,6 +269,27 @@ class SignalEngine:
         if updates or db.dirty:
             db.commit()
         return updates
+
+    def retire_unscanned(self, db: Session, now: Optional[datetime] = None) -> int:
+        """Close open engine signals for a symbol or timeframe that is no longer scanned (e.g. EURUSD after it
+        was switched off). Nothing can track them any more, so they would otherwise stay OPEN forever.
+        They are marked RETIRED and left out of results. Returns how many were retired."""
+        now = now or datetime.now(timezone.utc)
+        n = 0
+        for sig in db.query(Signal).filter(Signal.status == "PENDING").all():
+            payload = sig._payload()
+            if payload.get("source") != "signal_engine":
+                continue
+            if sig.symbol in self.symbols and payload.get("interval") in self.intervals:
+                continue
+            payload["result"] = {"status": "RETIRED", "at": now.isoformat(),
+                                 "detail": f"{sig.symbol} {payload.get('interval')} is no longer scanned"}
+            sig.raw_payload, sig.status, sig.closed_at = json.dumps(payload), "RETIRED", now
+            n += 1
+        if n:
+            db.commit()
+            log.info("Retired %d open signal(s) for symbols/timeframes that are no longer scanned", n)
+        return n
 
     def live_stats(self, db: Session) -> dict:
         """Results of real (not backfilled) signals that were auto-tracked."""

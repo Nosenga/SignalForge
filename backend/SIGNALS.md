@@ -120,3 +120,23 @@ fetched, so this costs no extra API calls:
 The **Live results** panel shows win rate and net R per setup from these real signals.
 "Mark closed" is still there for signals you closed yourself; those aren't counted.
 Results use mid prices from the data provider, so your broker's fills and spread will differ a bit.
+
+## Scale-out exit: half at TP1, stop to entry, rest to TP2
+Gold H4 signals now carry two targets (from `reports/target_study.md`):
+- **TP1** = 1R: close half, then move the stop on the other half to your entry price.
+- **TP2** = the normal TP (2R): close the rest.
+
+The Telegram alert lists both, and a separate "🎯 TP1 hit" message tells you when to close half
+and move the stop (sent even if result messages are off). Results are scored the same way:
+TP2 = **+1.5R**, TP1 then back to entry = **+0.5R** (a WIN), SL before TP1 = -1R. The stop moves
+to entry from the candle after the one that reached TP1. Signals saved before this change keep
+their single TP.
+
+Settings (`.env`):
+- `SCALE_OUT=XAUUSD:4h`: where it applies (comma-separated `SYMBOL:interval`, `all`, or blank = off)
+- `SCALE_OUT_R=1.0`: TP1 distance in R
+- `SCALE_OUT_FRACTION=0.5`: share closed at TP1
+
+Why: in the study it won 59% of trades on 2024-2026 data (+0.23R per trade) against 49% for the
+plain 2R target (+0.38R). It earns less per trade than the plain target but wins more often. On
+true H4 data the gold setups lost a little in 2018 to early 2024 with every exit, so use a demo first.

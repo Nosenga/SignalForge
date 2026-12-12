@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     display_utc_offset_hours: float = 2.0    # times in alerts (South Africa = UTC+2)
     signal_expiry_bars: int = 100            # a live signal expires after this many candles of its timeframe
 
+    # --- Scale-out exit (reports/target_study.md) ------------------------------
+    # Close part of the trade at TP1, move the stop on the rest to entry, let it run to TP2 (the normal TP).
+    # Where it applies: comma-separated SYMBOL:interval pairs, "all", or blank to turn it off.
+    scale_out: str = "XAUUSD:4h"
+    scale_out_r: float = 1.0                 # TP1 = this many times the stop distance
+    scale_out_fraction: float = 0.5          # share of the position closed at TP1
+
     class Config:
         env_file = ".env"
 

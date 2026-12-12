@@ -286,7 +286,7 @@ async function loadSignals() {
     else api('/api/signals?status=PENDING').then(r => $('statOpen').textContent = r.length).catch(() => {});
     $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="content-fade-in">
         <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)}</td><td>${sideBadge(s.side)}</td>
-        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp_price}</td><td class="num">${s.lot_size}</td>
+        <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td><td class="num text-green">${s.tp1_price != null ? `<span title="TP1: close half, move SL to entry">TP1 ${s.tp1_price}</span><br>TP2 ` : ''}${s.tp_price}</td><td class="num">${s.lot_size}</td>
         <td>${esc(s.strategy_name)}</td>
         <td>${statusBadge(s)}</td>
         <td>${s.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>` : ''}</td>
@@ -349,7 +349,7 @@ function renderBackfill(b) {
   const rows = b.signals.map(s => `<tr>
       <td>${fmtTime(s.time)}</td><td class="mono">${esc(s.symbol)}</td><td>${esc(s.timeframe)}</td><td>${sideBadge(s.side)}</td>
       <td>${esc(s.setup)}${s.active ? '' : '<span class="off">(off)</span>'}</td>
-      <td class="num">${s.entry}</td><td class="num">${s.sl}</td><td class="num">${s.tp}</td>
+      <td class="num">${s.entry}</td><td class="num">${s.sl}</td><td class="num">${s.tp1 != null ? `TP1 ${s.tp1}<br>TP2 ` : ''}${s.tp}</td>
       <td>${resultBadge(s.result)}</td><td>${s.closed_time ? fmtTime(s.closed_time) : '–'}</td></tr>`).join('');
   const errs = b.errors.map(e => `<div class="err">${esc(e.symbol)} ${esc(e.interval)}: ${esc(e.error)}</div>`).join('');
   $('backfill').innerHTML = `<div class="content-fade-in">

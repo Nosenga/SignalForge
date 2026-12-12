@@ -45,6 +45,11 @@ class Signal(Base):
         return (self._payload().get("result") or {}).get("exit")
 
     @property
+    def tp1_price(self):
+        """Scale-out first target (close part, stop to entry), if the signal has one."""
+        return self._payload().get("tp1")
+
+    @property
     def interval(self):
         return self._payload().get("interval")
 

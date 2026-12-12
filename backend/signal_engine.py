@@ -18,6 +18,7 @@ from config import settings
 from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
 from models import Signal, Strategy
 from strategies import ema_trend, smc
+import exits
 import notifier
 
 log = logging.getLogger("signal_engine")
@@ -165,18 +166,22 @@ class SignalEngine:
             return
         for a in new_signals:
             notifier.send(notifier.signal_message(**a))
-        if settings.telegram_notify_results:
-            for t in tracked:
+        for t in tracked:
+            if t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
+                notifier.send(notifier.tp1_message(t["symbol"], t["timeframe"], t["strategy"], t["side"],
+                                                   t["entry"], t["exit"], t.get("fraction", 0.5)))
+            elif settings.telegram_notify_results:
                 notifier.send(notifier.result_message(
                     t["symbol"], t["timeframe"], t["strategy"], t["side"],
-                    t["result"], t["entry"], t["exit"], t["r"]))
+                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")))
 
     # ---------------------------------------------------- result tracking
     def track_open(self, db: Session, now: Optional[datetime] = None) -> List[dict]:
         """Mark PENDING engine signals as WIN / LOSS / EXPIRED using candles already in the cache.
 
-        Same rules as the backfill: first of SL or TP to be touched after the signal candle;
-        a candle touching both counts as a LOSS. No extra API calls."""
+        First of SL or TP to be touched after the signal candle; a candle touching both counts
+        as a LOSS. Signals saved with a TP1 use the scale-out rules in exits.py, and reaching TP1
+        is reported once (result "TP1", the signal stays PENDING). No extra API calls."""
         now = now or datetime.now(timezone.utc)
         updates = []
         for sig in db.query(Signal).filter(Signal.status == "PENDING").all():
@@ -192,36 +197,32 @@ class SignalEngine:
             after = [c for c in cached["candles"] if c.time >= opened]
             if not after:
                 continue
-            risk = abs(sig.entry_price - sig.sl_price) or 1e-12
-            sign = 1 if sig.side == "BUY" else -1
-            result = exit_price = closed = None
-            for c in after:
-                hit_sl = c.low <= sig.sl_price if sign > 0 else c.high >= sig.sl_price
-                hit_tp = c.high >= sig.tp_price if sign > 0 else c.low <= sig.tp_price
-                if hit_sl:
-                    result, exit_price, closed = "LOSS", sig.sl_price, c.time + step
-                    break
-                if hit_tp:
-                    result, exit_price, closed = "WIN", sig.tp_price, c.time + step
-                    break
-            if result is None and len(after) >= settings.signal_expiry_bars:
-                last = after[settings.signal_expiry_bars - 1]
-                result, exit_price, closed = "EXPIRED", last.close, last.time + step
-            if result is None:
+            tp1, frac = payload.get("tp1"), payload.get("scale_out_fraction", settings.scale_out_fraction)
+            out = exits.score(after, sig.side, sig.entry_price, sig.sl_price, sig.tp_price, tp1, frac,
+                              settings.signal_expiry_bars)
+            base = {"id": sig.id, "symbol": sig.symbol, "interval": interval,
+                    "timeframe": ema_trend.TF_NAMES.get(interval, interval),
+                    "strategy": sig.strategy_name, "side": sig.side, "entry": sig.entry_price}
+            if out["tp1_index"] is not None and not payload.get("tp1_hit"):
+                payload["tp1_hit"] = (after[out["tp1_index"]].time + step).isoformat()
+                sig.raw_payload = json.dumps(payload)
+                if out["result"] == "OPEN":          # still running: tell the user to bank part and move the stop
+                    updates.append(dict(base, result="TP1", exit=tp1, r=round(frac * (
+                        abs(tp1 - sig.entry_price) / (abs(sig.entry_price - sig.sl_price) or 1e-12)), 2),
+                        fraction=frac, detail="TP1 reached"))
+                    log.info("Signal %s %s %s %s: TP1 reached", sig.id, sig.symbol, interval, sig.side)
+            if out["result"] == "OPEN":
                 continue
-            r = round(sign * (exit_price - sig.entry_price) / risk, 2)
-            payload["result"] = {"status": result, "exit": exit_price, "r": r, "at": closed.isoformat()}
+            result, exit_price, r = out["result"], out["exit"], out["r"]
+            closed = after[out["index"]].time + step
+            payload["result"] = {"status": result, "exit": exit_price, "r": r, "at": closed.isoformat(),
+                                 "detail": out["detail"]}
             sig.raw_payload = json.dumps(payload)
             sig.status = result
             sig.closed_at = closed
-            updates.append({
-                "id": sig.id, "symbol": sig.symbol, "interval": interval,
-                "timeframe": ema_trend.TF_NAMES.get(interval, interval),
-                "strategy": sig.strategy_name, "side": sig.side, "result": result,
-                "entry": sig.entry_price, "exit": exit_price, "r": r,
-            })
+            updates.append(dict(base, result=result, exit=exit_price, r=r, detail=out["detail"]))
             log.info("Signal %s %s %s %s: %s (%+.2fR)", sig.id, sig.symbol, interval, sig.side, result, r)
-        if updates:
+        if updates or db.dirty:
             db.commit()
         return updates
 
@@ -340,6 +341,11 @@ class SignalEngine:
         if not strategy.is_active:
             return {"note": f"{name} is disabled, so the signal was not saved."}
 
+        scale = {}
+        if exits.applies(symbol, interval):
+            scale = {"tp1": exits.tp1_price(ev.side, ev.entry, ev.sl, SYMBOLS[symbol]["digits"]),
+                     "scale_out_fraction": settings.scale_out_fraction}
+
         existing = db.query(Signal).filter(
             Signal.strategy_id == strategy.id,
             Signal.symbol == symbol,
@@ -359,14 +365,14 @@ class SignalEngine:
             lot_size=settings.default_lot_size,
             status="PENDING",
             timestamp=bar_close,
-            raw_payload=json.dumps({
+            raw_payload=json.dumps(dict({
                 "source": "signal_engine",
                 "provider": provider,
                 "interval": interval,
                 "setup": ev.setup,
                 "indicators": ev.indicators,
                 "reason": ev.reason,
-            }),
+            }, **scale)),
         )
         db.add(sig)
         db.commit()
@@ -375,6 +381,7 @@ class SignalEngine:
         self._new_alerts.append({
             "symbol": symbol, "timeframe": ema_trend.TF_NAMES.get(interval, interval), "strategy": name,
             "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
+            "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
         })
         return {"signal_id": sig.id, "new": True}
 
@@ -420,7 +427,16 @@ class SignalEngine:
                         for ev, name in found:
                             if not self._htf_ok(trend_at, ev, candles[i].time + step):
                                 continue
-                            out = ema_trend.outcome(candles, i, ev)
+                            tp1 = (exits.tp1_price(ev.side, ev.entry, ev.sl, digits)
+                                   if exits.applies(symbol, interval) else None)
+                            if tp1 is None:
+                                out = ema_trend.outcome(candles, i, ev)
+                            else:
+                                sc = exits.score(candles[i + 1:], ev.side, ev.entry, ev.sl, ev.tp, tp1,
+                                                 settings.scale_out_fraction)
+                                out = {"result": sc["result"], "r": sc["r"],
+                                       "closed_time": candles[i + 1 + sc["index"]].time if sc["index"] is not None
+                                       else None}
                             signals.append({
                                 "symbol": symbol,
                                 "interval": interval,
@@ -432,6 +448,7 @@ class SignalEngine:
                                 "entry": ev.entry,
                                 "sl": ev.sl,
                                 "tp": ev.tp,
+                                "tp1": tp1,
                                 "time": (ev.bar_time + step).isoformat(),
                                 "result": out["result"],
                                 "r": out["r"],

@@ -7,7 +7,7 @@ python-dotenv==1.0.1
 websockets==13.0
 # Market data uses only the Python standard library (urllib), no extra packages needed.
 
-# Research only (ml_filter.py); the live app does not need these
+# ML score (ml_score.py) and research (ml_filter.py). Without them signals still work, just unscored
 scikit-learn
 pandas
 

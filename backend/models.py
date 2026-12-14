@@ -88,6 +88,19 @@ class Signal(Base):
         return [f"{f['name']}: {f['text']}" for f in (self._payload().get("verdict") or {}).get("factors", [])]
 
     @property
+    def ml_p(self):
+        """Advisory ML win chance (0-1) from ml_score.py. Never changed the signal."""
+        return (self._payload().get("ml") or {}).get("p")
+
+    @property
+    def ml_band(self):
+        return (self._payload().get("ml") or {}).get("band")
+
+    @property
+    def ml_base(self):
+        return (self._payload().get("ml") or {}).get("base")
+
+    @property
     def news_note(self):
         return (self._payload().get("news") or {}).get("note")
 

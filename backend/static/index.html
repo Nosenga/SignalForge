@@ -247,6 +247,7 @@
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="tabStrategy" role="tab">By setup</button>
       <button class="tab" data-tab="tabVerdict" role="tab">By insight verdict</button>
+      <button class="tab" data-tab="tabMl" role="tab">By ML score</button>
       <button class="tab" data-tab="tabBackfill" role="tab">Past signals (backfill)</button>
     </div>
     <div class="tabpane active" id="tabStrategy">
@@ -254,6 +255,9 @@
     </div>
     <div class="tabpane" id="tabVerdict">
       <div id="verdictStats"><div class="tile hist">Each new signal gets an advisory verdict (Supportive, Mixed or Cautious). Once signals close, this shows whether the verdict actually separates winners from losers.</div></div>
+    </div>
+    <div class="tabpane" id="tabMl">
+      <div id="mlStats"><div class="tile hist">Each new signal gets an ML score: the model's estimated chance of winning (High, Mid or Low). It never blocks a signal. On past data it was no better than a coin flip, so this table is where it has to prove itself: once signals close, it shows whether High really wins more than Low.</div></div>
     </div>
     <div class="tabpane" id="tabBackfill">
       <div class="controls" style="margin-bottom:1rem">
@@ -441,6 +445,9 @@ function levelRow(label, v, entry, cls = '') {
     <button class="copy" data-v="${v}" data-l="${label}" title="Copy ${label}">copy</button>`;
 }
 
+const mlBadge = (s) => s.ml_p == null ? '' :
+  `<span class="badge ${s.ml_band === 'High' ? 'badge-green' : s.ml_band === 'Low' ? 'badge-red' : 'badge-yellow'}" title="Advisory ML score: estimated win chance ${Math.round(s.ml_p * 100)}% (typical ${Math.round((s.ml_base || 0) * 100)}%). Never blocks a signal. Unproven: coin flip on past data.">🤖 ML ${esc(s.ml_band)} ${Math.round(s.ml_p * 100)}%</span>`;
+
 function tradeCard(s) {
   const held = s.status === 'HELD';
   const factors = (s.verdict_factors || []).filter(f => !f.startsWith('News:'));
@@ -450,7 +457,7 @@ function tradeCard(s) {
     <div class="tcard-head">
       <div><div class="tcard-title">${sideBadge(s.side)}<span class="sym">${esc(s.symbol)}</span><span class="tf">${esc(tfOf(s))}</span></div>
         <div class="meta">${esc(setupName(s.strategy_name))} · ${fmtTime(s.timestamp)} (${ago(s.timestamp)})</div></div>
-      ${verdictBadge(s)}
+      <div style="display:flex;gap:.25rem;flex-wrap:wrap;justify-content:flex-end">${verdictBadge(s)}${mlBadge(s)}</div>
     </div>
     ${held ? '<div class="held-tag">⏸ Held back for news: do not enter</div>' : ''}
     <div class="levels">
@@ -490,6 +497,7 @@ function detailRow(s) {
     <div><h4>Why</h4>${s.why ? esc(s.why) + (s.why_source && s.why_source !== 'rules' ? ` <span class="text-3">(AI note via ${esc(s.why_source)})</span>` : '') : '<span class="text-3">No explanation (signal is older than the feature)</span>'}
       ${s.why_caution && s.why_caution !== s.news_note ? `<div class="text-yellow" style="margin-top:.25rem">⚠ ${esc(s.why_caution)}</div>` : ''}</div>
     <div><h4>Insight verdict (advisory)</h4>${s.verdict ? verdictBadge(s) + li(s.verdict_factors || []) : '<span class="text-3">None</span>'}</div>
+    <div><h4>ML score (advisory)</h4>${s.ml_p != null ? mlBadge(s) + `<div class="text-3">Estimated win chance; typical signal ${Math.round((s.ml_base || 0) * 100)}%. Unproven, never blocks.</div>` : '<span class="text-3">None</span>'}</div>
     <div><h4>News</h4>${s.news_note ? esc(s.news_note) : '<span class="text-3">–</span>'}</div>
     <div><h4>Plan and result</h4>${s.tp1_price != null ? `TP1 ${s.tp1_price}: close half, stop to entry; TP2 ${s.tp_price}: the rest.<br>` : `TP ${s.tp_price}, SL ${s.sl_price}.<br>`}${esc(result)}
       <div class="text-3">${esc(s.strategy_name)} · lot ${s.lot_size}</div></div>
@@ -584,6 +592,13 @@ async function loadStats() {
       ${vs.groups.map(g => `<tr><td>🧭 ${esc(g.verdict)}</td><td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td>
         <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.avg_r)}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('')}
       </tbody></table></div><p class="foot-note">${esc(vs.note)}</p>`;
+  } catch (e) { /* optional */ }
+  try {
+    const ms = await api('/api/signals/ml-stats');
+    if (ms.groups.length) $('mlStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>ML score</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Predicted win rate</th><th class="num">Actual win rate</th><th class="num">Avg</th><th class="num">Net</th></tr></thead><tbody>
+      ${ms.groups.map(g => `<tr class="${g.band === 'ALL' ? 'row-strong' : ''}"><td>${g.band === 'ALL' ? 'All scored signals' : '🤖 ' + esc(g.band)}</td><td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td>
+        <td class="num">${g.predicted_win_rate}%</td><td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.avg_r)}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('')}
+      </tbody></table></div><p class="foot-note">${esc(ms.note)}</p>`;
   } catch (e) { /* optional */ }
 }
 

@@ -92,7 +92,8 @@ def _pct(fraction) -> str:
 
 def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "",
                    tp1=None, fraction: float = 0.5, why: str = "", caution: str = "", why_source: str = "",
-                   news_note: str = "", held: bool = False, verdict: str = "", verdict_factors=None) -> str:
+                   news_note: str = "", held: bool = False, verdict: str = "", verdict_factors=None,
+                   ml: str = "") -> str:
     icon = "⏸" if held else ("🟢" if side == "BUY" else "🔴")
     risk = abs(entry - sl)
     rr = abs(tp - entry) / risk if risk else 0
@@ -125,6 +126,8 @@ def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: 
         lines.append(f"🧭 <b>Insight (advisory):</b> {escape(verdict)}")
         lines += [f"   • {escape(f)}" for f in (verdict_factors or [])
                   if not f.startswith("News:")]            # news already has its own line
+    if ml:
+        lines.append(f"🤖 <b>ML score:</b> {escape(ml)}")
     if caution and caution != news_note:
         lines.append(f"⚠️ {escape(caution)}")
     lines.append("⚠️ Not guaranteed. Check the chart and spread before entering.")

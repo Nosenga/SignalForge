@@ -197,6 +197,11 @@ def verdict_stats(db: Session = Depends(get_db)):
     """Closed signals grouped by their advisory insight verdict, to see whether it is worth anything."""
     return signal_engine.verdict_stats(db)
 
+@app.get("/api/signals/ml-stats")
+def ml_stats(db: Session = Depends(get_db)):
+    """Closed signals grouped by their advisory ML score band: predicted vs actual win rate."""
+    return signal_engine.ml_stats(db)
+
 @app.post("/api/explain/test")
 async def explain_test():
     """Ask the AI to explain a sample signal now, to check the key and model work (uses 1 call)."""

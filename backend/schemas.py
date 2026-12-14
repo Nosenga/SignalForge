@@ -41,6 +41,9 @@ class SignalOut(BaseModel):
     tp1_hit: bool = False
     verdict_score: Optional[int] = None
     verdict_factors: Optional[list] = None
+    ml_p: Optional[float] = None
+    ml_band: Optional[str] = None
+    ml_base: Optional[float] = None
 
     class Config:
         from_attributes = True

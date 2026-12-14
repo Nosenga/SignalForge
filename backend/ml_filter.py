@@ -24,7 +24,7 @@ How it avoids fooling itself:
 
 It PASSES only if, on test: 100+ trades, average R > 0, t >= 2, more total R than the plain
 signals, better than 95% of random filters, and still positive with 1.5x spread.
-The live engine uses the model only when ML_FILTER=true AND the saved model passed.
+Live, ml_score.py only SHOWS the model's score on each signal and tracks it (never blocks).
 
 Output: reports/ml_filter.md, reports/ml_filter.json, ml_state/ml_filter.pkl
 """
@@ -309,7 +309,11 @@ def main():
     fit_on = pd.concat([tr, va])
     final = make_model().fit(fit_on[FEATURES], fit_on["won"])
     with open(MODEL_PATH, "wb") as f:
-        pickle.dump({"model": final, "threshold": best_thr, "features": FEATURES, "summary": summary}, f)
+        pickle.dump({"model": final, "threshold": best_thr, "features": FEATURES, "summary": summary,
+                     # what ml_score.py needs to score live signals the same way
+                     "strat_ids": STRAT_IDS, "sym_ids": SYM_IDS, "tf_ids": TF_IDS,
+                     "bands": [float(np.quantile(va["p"], 1 / 3)), float(np.quantile(va["p"], 2 / 3))],
+                     "base_win_rate": float(fit_on["won"].mean())}, f)
     write_report(summary, time.time() - t0)
     print(json.dumps({k: summary[k] for k in ("passed", "auc", "beats_random_share", "signals")}, default=str))
     for k, v in st.items():
@@ -333,8 +337,9 @@ def write_report(sm, secs):
         f"## Verdict: {'PASSED' if sm['passed'] else 'DID NOT PASS'}", "",
         ("The filter beat the plain signals and random filters on held-out data. It can be switched on with "
          "ML_FILTER=true." if sm["passed"] else
-         "The filter did not clear every bar on held-out data, so it stays OFF. ML_FILTER=true is refused "
-         "while the saved model has this verdict."), "",
+         "The filter did not clear every bar on held-out data, so it never filters signals. ml_score.py still "
+         "shows its score on each live signal as an unproven, advisory number and tracks it against real results "
+         "(ML_SCORE=true, dashboard tab 'By ML score')."), "",
         f"- Periods: train {sm['periods']['train']}, validation {sm['periods']['valid']}, "
         f"**test {sm['periods']['test']}**",
         f"- Prediction quality (AUC, 0.5 = coin flip): train {sm['auc']['train']}, validation "

@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 15
     llm_max_calls_per_day: int = 40          # stays well under free-tier daily limits
 
+    # --- ML score (scikit-learn, ml_score.py) -----------------------------------
+    # Shows each signal's estimated win chance from the model ml_filter.py trains, and tracks it
+    # against real results. Advisory only: it never blocks a signal. Unproven so far
+    # (coin-flip on held-out history, reports/ml_filter.md).
+    ml_score: bool = True
+
     # --- Retail sentiment for the insight verdict (optional, free Myfxbook account) ---
     # CFTC COT positioning needs no account. Blank = sentiment is skipped.
     cot_data: bool = True                    # CFTC weekly positioning (free, no account)

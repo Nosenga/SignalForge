@@ -17,11 +17,12 @@ from sqlalchemy.orm import Session
 from config import settings
 from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
 from models import Signal, Strategy
-from strategies import ema_trend, smc
+from strategies import ema_trend, extra, smc
 from positioning import positioning
 import exits
 import explain
 import insight
+import ml_score
 import news
 import notifier
 
@@ -134,8 +135,9 @@ class SignalEngine:
                 errors.append(f"{p.name}: {e}")
         raise ProviderError(" | ".join(errors) or "No data provider configured")
 
-    def is_active(self, name: str) -> bool:
-        return not self.active or name in self.active
+    def is_active(self, name: str, symbol: Optional[str] = None) -> bool:
+        """ACTIVE_STRATEGIES entries are a setup name (every symbol) or NAME:SYMBOL (that symbol only)."""
+        return not self.active or name in self.active or (symbol is not None and f"{name}:{symbol}" in self.active)
 
     def _htf_trend(self, symbol: str, interval: str, now: datetime):
         """Return f(time) -> higher-TF trend, or None if no filter applies to this timeframe.
@@ -196,17 +198,39 @@ class SignalEngine:
                 v = None
             why = explain.explainer.explain(dict(sig_in, insight=[f["text"] for f in v["factors"]] if v else []),
                                             news_ctx)
+            ml = self._ml_score(alert, interval)
             sig = db.get(Signal, sig_id)
             if sig is not None:
                 payload = sig._payload()
                 payload.update({"why": why["why"], "why_caution": why["caution"], "why_source": why["source"]})
                 if v:
                     payload["verdict"] = v
+                if ml:
+                    payload["ml"] = ml
                 sig.raw_payload = json.dumps(payload)
             alert.update(why=why["why"], caution=why["caution"], why_source=why["source"],
                          verdict=insight.one_line(v) if v else "",
-                         verdict_factors=[f"{f['name']}: {f['text']}" for f in v["factors"]] if v else [])
+                         verdict_factors=[f"{f['name']}: {f['text']}" for f in v["factors"]] if v else [],
+                         ml=ml_score.one_line(ml))
         db.commit()
+
+    def _ml_score(self, alert: dict, interval: str) -> Optional[dict]:
+        """Advisory ML score of a new signal, from the candles it was found on. Never raises."""
+        try:
+            cached = self._cache.get((alert["symbol"], interval))
+            if not cached:
+                return None
+            step = self._step(interval)
+            candles = cached["candles"]
+            idx = next((k for k in range(len(candles) - 1, -1, -1)
+                        if candles[k].time + step == alert["bar_close"]), None)
+            if idx is None:
+                return None
+            return ml_score.scorer.score(candles, idx, alert["symbol"], interval, alert["strategy"],
+                                         alert["side"], alert["entry"], alert["sl"])
+        except Exception:
+            log.exception("ML score failed for %s", alert.get("symbol"))
+            return None
 
     # ------------------------------------------------------------ alerts
     def _send_alerts(self, new_signals: List[dict], tracked: List[dict]) -> None:
@@ -343,6 +367,35 @@ class SignalEngine:
             out.append(g)
         return {"groups": out, "note": "Advisory only. Trust the verdict only if Supportive clearly beats "
                                        "Cautious over many signals (50+ each); a few weeks is a small sample."}
+
+    def ml_stats(self, db: Session) -> dict:
+        """How signals did, grouped by their ML score band, with the predicted vs actual win rate.
+        Only tracked (not HELD) signals with a score count."""
+        groups: Dict[str, dict] = {}
+        for sig in db.query(Signal).filter(Signal.status.in_(("WIN", "LOSS", "EXPIRED"))).all():
+            ml = sig._payload().get("ml") or {}
+            if ml.get("p") is None:
+                continue
+            for key in (ml["band"], "ALL"):
+                g = groups.setdefault(key, {"band": key, "signals": 0, "wins": 0, "losses": 0, "net_r": 0.0,
+                                            "p_sum": 0.0})
+                g["signals"] += 1
+                g["wins"] += sig.status == "WIN"
+                g["losses"] += sig.status == "LOSS"
+                g["net_r"] += sig.result_r or 0.0
+                g["p_sum"] += ml["p"]
+        order = {"High": 0, "Mid": 1, "Low": 2, "ALL": 3}
+        out = []
+        for g in sorted(groups.values(), key=lambda g: order.get(g["band"], 9)):
+            decided = g["wins"] + g["losses"]
+            g["win_rate"] = round(100 * g["wins"] / decided, 1) if decided else None
+            g["predicted_win_rate"] = round(100 * g.pop("p_sum") / g["signals"], 1)
+            g["net_r"] = round(g["net_r"], 1)
+            g["avg_r"] = round(g["net_r"] / g["signals"], 2) if g["signals"] else None
+            out.append(g)
+        return {"groups": out, "model": ml_score.scorer.status(),
+                "note": "Advisory only, never blocks a signal. The model was a coin flip on past data. Believe it "
+                        "only if High clearly beats Low over many closed signals (50+ each)."}
 
     def _get_strategy(self, db: Session, name: str) -> Strategy:
         s = db.query(Strategy).filter(Strategy.name == name).first()
@@ -613,6 +666,7 @@ class SignalEngine:
             "telegram": notifier.enabled(),
             "news": news.calendar.status(self.symbols),
             "llm": explain.explainer.status(),
+            "ml": ml_score.scorer.status(),
             "positioning": positioning.status(),
             "last_tracked": self.last_tracked,
             "last_scan_at": self.last_scan_at.isoformat() if self.last_scan_at else None,

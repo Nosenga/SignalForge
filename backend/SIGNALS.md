@@ -221,3 +221,17 @@ gold M5 was slightly positive but not significant (best t = 1.6, bar 2.5), and U
 heavily because the spread is about a fifth of a typical M5 stop. To make them live anyway, add
 `EMA_Pullback_M5`, `EMA_Trend_M5` or `SMC_Sweep_M5` to `ACTIVE_STRATEGIES`.
 Refresh the M5 history with `..\..\ScalpForge\.venv\Scripts\python.exe fetch_mt5_history.py 5min XAUUSD USDJPY`.
+
+## ML score (advisory, free, local)
+Every new live signal gets a score from a scikit-learn model (`ml_score.py`, trained by
+`python ml_filter.py` on MT5 history with real spread): its estimated chance of winning and a
+band, High / Mid / Low, compared with the other signals the model saw. It shows on the trade
+cards, in the signal details and in Telegram ("🤖 ML score"). It never blocks, holds or changes
+a signal. Switch it off with `ML_SCORE=false`.
+
+Be honest about it: on the held-out year the model was no better than a coin flip (test AUC
+0.52, `reports/ml_filter.md`). The dashboard tab "By ML score" (and `GET /api/signals/ml-stats`)
+compares the predicted and actual win rate per band on real closed signals. Only take it
+seriously if High clearly beats Low over 50+ closed signals each.
+To retrain on fresh data: run `fetch_mt5_history.py` (see the file for which Python), then
+`python ml_filter.py`. The engine picks up the new model file by itself.

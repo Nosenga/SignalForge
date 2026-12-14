@@ -13,3 +13,6 @@ pandas
 
 # Tests only (python -m unittest discover -s tests)
 httpx
+
+# MT5 market data (DATA_PROVIDER=mt5, Windows only)
+MetaTrader5

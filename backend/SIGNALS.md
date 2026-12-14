@@ -201,3 +201,23 @@ checks as context for its wording. The verdict is worked out after the signal is
 change, hold or block it. It is stored with each signal, and the Live results panel shows wins and
 losses per verdict. Treat it as untested until Supportive clearly beats Cautious over 50+ signals each.
 Trading "gurus" and tips are deliberately left out: their calls aren't tracked and can't be checked.
+
+## MetaTrader 5 data and the M5 timeframe
+`DATA_PROVIDER=mt5` reads candles straight from your MT5 terminal (`market_data/mt5.py`): free,
+no daily limit, and the same HFM prices you trade. It is read-only (no orders, never shuts the
+terminal down, so ScalpForge can share it). MT5 must be open and logged in, or set `MT5_LOGIN`,
+`MT5_PASSWORD` and `MT5_SERVER` for auto-login. Candle times are converted from HFM server time
+(UTC+2 winter, UTC+3 summer) with `MT5_SERVER_UTC_OFFSET_HOURS=auto`.
+`FALLBACK_PROVIDER=twelvedata` takes over for H4/H1/M15 if MT5 is unreachable. M5 is never fetched
+from Twelve Data: two symbols on M5 alone would use about 576 of the 800 free calls a day.
+
+`SIGNAL_INTERVALS=4h,1h,15min,5min` adds M5 to the scan (every 5 minutes) and to the dashboard's
+top-down view (H4 > H1 > M15 > M5, plus an "All aligned / Mixed" column). M5 setups use the H4
+trend filter like M15 and H1.
+
+**M5 signals are not live.** `reports/m5_study.md` (`python m5_study.py`) tested every M5 setup on
+about 16 months of HFM M5 data with real spread, holding out the newest 30%. Nothing passed:
+gold M5 was slightly positive but not significant (best t = 1.6, bar 2.5), and USDJPY M5 lost
+heavily because the spread is about a fifth of a typical M5 stop. To make them live anyway, add
+`EMA_Pullback_M5`, `EMA_Trend_M5` or `SMC_Sweep_M5` to `ACTIVE_STRATEGIES`.
+Refresh the M5 history with `..\..\ScalpForge\.venv\Scripts\python.exe fetch_mt5_history.py 5min XAUUSD USDJPY`.

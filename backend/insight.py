@@ -17,7 +17,7 @@ Rule-based on purpose: no LLM decides the label.
 """
 from typing import Dict, List, Optional
 
-TF_ORDER = ["H4", "H1", "M30", "M15"]
+TF_ORDER = ["H4", "H1", "M30", "M15", "M5"]
 CROWD_PCT = 60          # retail share on one side that counts as "the crowd"
 CROWDED_RANGE = 90      # funds' net position in the top 10% of its 1-year range = stretched
 

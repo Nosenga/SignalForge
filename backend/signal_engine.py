@@ -118,6 +118,10 @@ class SignalEngine:
 
         errors = []
         for p in self._providers():
+            if p.name == "twelvedata" and interval_seconds(interval) < 900:
+                # M5 would need ~576 calls/day for two symbols: more than the free plan's 800 with everything else.
+                errors.append("twelvedata: M5 is not fetched from Twelve Data (free plan too small); use DATA_PROVIDER=mt5")
+                continue
             try:
                 raw = p.get_candles(symbol, interval, ema_trend.FETCH_BARS)
                 candles = closed_candles(raw, interval, now)

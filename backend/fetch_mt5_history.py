@@ -10,6 +10,9 @@ does, e.g. ScalpForge's:
     ..\\..\\ScalpForge\\.venv\\Scripts\\python.exe fetch_mt5_history.py
 
 Output: research_data/mt5/{SYMBOL}_{interval}.csv  (UTC open time, bid OHLC, spread in price)
+
+Only some timeframes or symbols:  fetch_mt5_history.py 5min XAUUSD USDJPY
+(M5 is limited by the terminal's "Max bars in chart", 100,000 by default: about 16 months.)
 """
 import os
 import sys
@@ -18,7 +21,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 SYMBOLS = ["XAUUSD", "EURUSD", "USDJPY"]
-TFS = {"15min": "TIMEFRAME_M15", "1h": "TIMEFRAME_H1", "4h": "TIMEFRAME_H4"}
+TFS = {"5min": "TIMEFRAME_M5", "15min": "TIMEFRAME_M15", "1h": "TIMEFRAME_H1", "4h": "TIMEFRAME_H4"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "research_data", "mt5")
 
 
@@ -43,15 +46,17 @@ def main():
     if mt5.terminal_info() is None and not mt5.initialize():
         sys.exit(f"Could not reach MT5: {mt5.last_error()}. Is the terminal open and logged in?")
     os.makedirs(OUT, exist_ok=True)
-    for sym in SYMBOLS:
+    args = sys.argv[1:]
+    tfs = {k: v for k, v in TFS.items() if k in args} or {k: v for k, v in TFS.items() if k != "5min"}
+    for sym in [a.upper() for a in args if a not in TFS] or SYMBOLS:
         info = mt5.symbol_info(sym)
         if info is None:
             print(f"{sym}: not offered by this broker, skipped")
             continue
         mt5.symbol_select(sym, True)
-        for name, tf in TFS.items():
+        for name, tf in tfs.items():
             r = None
-            for n in (200000, 100000, 50000, 20000):
+            for n in (200000, 100000, 99000, 50000, 20000):
                 r = mt5.copy_rates_from_pos(sym, getattr(mt5, tf), 0, n)
                 if r is not None and len(r):
                     break

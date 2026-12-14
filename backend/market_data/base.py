@@ -17,10 +17,11 @@ SYMBOLS: Dict[str, Dict] = {
 
 # Canonical interval -> provider-specific interval + length in seconds
 INTERVALS: Dict[str, Dict] = {
-    "15min": {"twelvedata": "15min", "oanda": "M15", "seconds": 900},
-    "30min": {"twelvedata": "30min", "oanda": "M30", "seconds": 1800},
-    "1h":    {"twelvedata": "1h",    "oanda": "H1",  "seconds": 3600},
-    "4h":    {"twelvedata": "4h",    "oanda": "H4",  "seconds": 14400},
+    "5min":  {"twelvedata": "5min",  "oanda": "M5",  "mt5": "TIMEFRAME_M5",  "seconds": 300},
+    "15min": {"twelvedata": "15min", "oanda": "M15", "mt5": "TIMEFRAME_M15", "seconds": 900},
+    "30min": {"twelvedata": "30min", "oanda": "M30", "mt5": "TIMEFRAME_M30", "seconds": 1800},
+    "1h":    {"twelvedata": "1h",    "oanda": "H1",  "mt5": "TIMEFRAME_H1",  "seconds": 3600},
+    "4h":    {"twelvedata": "4h",    "oanda": "H4",  "mt5": "TIMEFRAME_H4",  "seconds": 14400},
 }
 
 

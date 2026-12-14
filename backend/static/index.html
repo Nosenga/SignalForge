@@ -193,8 +193,8 @@
       <div class="controls"><button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button></div>
     </div>
     <div class="table-wrap"><table class="table mrow-table">
-      <thead><tr><th>Symbol</th><th>H4</th><th>H1</th><th>M15</th><th class="num">Last close</th><th class="hide-sm">Waiting for</th></tr></thead>
-      <tbody id="marketRows"><tr><td colspan="6"><div class="skeleton" style="height:60px"></div></td></tr></tbody>
+      <thead><tr><th>Symbol</th><th>H4</th><th>H1</th><th>M15</th><th>M5</th><th>Top-down</th><th class="num">Last close</th><th class="hide-sm">Waiting for</th></tr></thead>
+      <tbody id="marketRows"><tr><td colspan="8"><div class="skeleton" style="height:60px"></div></td></tr></tbody>
     </table></div>
     <div class="mgrid" id="cards" hidden></div>
   </section>
@@ -283,7 +283,7 @@ const fmtClock = (s) => s ? new Date(s).toLocaleTimeString([], {hour:'2-digit', 
 const ago = (s) => { const m = Math.round((Date.now() - toDate(s)) / 60000);
   return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TF = {'1h':'H1','15min':'M15','30min':'M30','4h':'H4'};
+const TF = {'1h':'H1','15min':'M15','30min':'M30','4h':'H4','5min':'M5'};
 const tfOf = (s) => TF[s.interval] || (s.strategy_name || '').split('_').pop();
 const setupName = (n) => { const p = (n || '').split('_'); p.pop();
   return ({'EMA Pullback':'EMA pullback', 'EMA Trend':'EMA crossover', 'SMC Sweep':'Liquidity sweep'})[p.join(' ')] || p.join(' ') || n; };
@@ -348,8 +348,9 @@ function renderChips(s) {
   const out = [];
   const usage = s.usage || {};
   const p = usage[s.primary_provider] || {};
-  out.push(chip(s.configured ? 'ok' : 'bad', 'Prices: ' + (s.configured ? s.primary_provider : 'no key'),
-    s.configured ? `${p.calls_today ?? '?'} of ${p.per_day_limit ?? '?'} calls used today` : 'Add TWELVEDATA_API_KEY to backend/.env'));
+  out.push(chip(!s.configured ? 'bad' : p.error ? 'bad' : 'ok', 'Prices: ' + (s.configured ? s.primary_provider + (s.fallback_provider ? ' → ' + s.fallback_provider : '') : 'not set up'),
+    !s.configured ? 'Set DATA_PROVIDER=mt5 (MetaTrader 5 open) or add TWELVEDATA_API_KEY to backend/.env'
+      : p.error ? p.error : p.per_day_limit ? `${p.calls_today ?? '?'} of ${p.per_day_limit} calls used today` : `${p.calls_today ?? 0} reads today, no limit`));
   const n = s.news || {};
   out.push(n.mode === 'off' ? chip('', 'News guard: off', 'NEWS_GUARD=off in .env')
     : chip(n.usable ? 'ok' : 'bad', `News: ${n.usable ? n.mode : 'calendar down'}`,
@@ -385,7 +386,7 @@ function marketClosed(results) {
 function renderMarket(results) {
   lastResults = results;
   if (!results.length) {
-    $('marketRows').innerHTML = '<tr><td colspan="6" class="empty">No scan yet. Add your API key and press “Scan now”.</td></tr>';
+    $('marketRows').innerHTML = '<tr><td colspan="8" class="empty">No scan yet. Add your API key and press “Scan now”.</td></tr>';
     $('marketBanner').innerHTML = ''; $('cards').innerHTML = ''; return;
   }
   const closed = marketClosed(results);
@@ -397,10 +398,16 @@ function renderMarket(results) {
     const cell = (tf) => { const r = tfs[tf]; if (!r) return '<td><span class="text-3">–</span></td>';
       if (r.error) return `<td><span class="badge badge-red" title="${esc(r.error)}">Error</span></td>`;
       return `<td>${trendBadge(r.trend, (r.reason || '') + (r.indicators ? ` · RSI ${r.indicators.rsi14}` : ''))}</td>`; };
-    const main = tfs.H1 || tfs.H4 || tfs.M15 || {};
+    const main = tfs.M5 || tfs.M15 || tfs.H1 || tfs.H4 || {};
+    const order = ['H4', 'H1', 'M15', 'M5'].filter(tf => tfs[tf] && !tfs[tf].error);
+    const ts = order.map(tf => tfs[tf].trend);
+    const td = !ts.length ? '<span class="text-3">–</span>'
+      : ts.every(t => t === 'up') ? '<span class="badge badge-green" title="Every timeframe points up">▲ All aligned</span>'
+      : ts.every(t => t === 'down') ? '<span class="badge badge-red" title="Every timeframe points down">▼ All aligned</span>'
+      : `<span class="badge badge-yellow" title="${esc(order.map((tf, k) => tf + ' ' + ts[k]).join(', '))}">● Mixed</span>`;
     const close = (main.indicators || {}).close;
     const waiting = [...new Set(Object.values(tfs).map(r => r.reason).filter(Boolean))][0] || '';
-    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('H4')}${cell('H1')}${cell('M15')}
+    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('H4')}${cell('H1')}${cell('M15')}${cell('M5')}<td>${td}</td>
       <td class="num mono">${close ?? '–'}</td><td class="hide-sm text-3" style="white-space:normal;font-size:.78rem">${esc(waiting)}</td></tr>`;
   }).join('');
   $('cards').innerHTML = results.map(r => {

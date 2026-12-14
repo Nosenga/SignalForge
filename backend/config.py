@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     # --- Market data ---------------------------------------------------------
     # Which provider to use first, and which to try if it fails for a symbol
     # (e.g. XAU/USD not included in the Twelve Data free plan). Blank = none.
-    data_provider: str = "twelvedata"        # twelvedata | oanda
+    data_provider: str = "twelvedata"        # mt5 | twelvedata | oanda  (mt5 = free, no limits, needed for M5)
     fallback_provider: str = ""              # "" | oanda | twelvedata
 
     twelvedata_api_key: str = ""             # set TWELVEDATA_API_KEY in .env
@@ -17,6 +17,15 @@ class Settings(BaseSettings):
 
     oanda_api_token: str = ""                # set OANDA_API_TOKEN in .env
     oanda_environment: str = "practice"      # practice | live
+
+    # MetaTrader 5 (DATA_PROVIDER=mt5): reads candles from your MT5 terminal, read-only, no orders.
+    # Leave the login blank to use whatever account the open terminal is logged in to.
+    mt5_login: str = ""
+    mt5_password: str = ""
+    mt5_server: str = ""
+    mt5_path: str = ""                       # terminal64.exe, only if MT5 is not found by itself
+    mt5_server_utc_offset_hours: str = "auto"  # auto = HFM-style (UTC+2 winter, UTC+3 summer), or a fixed number
+    mt5_symbol_suffix: str = ""              # e.g. ".r" if your broker names gold XAUUSD.r
 
     # --- Signal engine -------------------------------------------------------
     # EURUSD was dropped on 2026-12-12: it lost money on H4, H1 and M15 in reports/scale_out_study.md.

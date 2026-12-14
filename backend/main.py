@@ -197,6 +197,12 @@ def verdict_stats(db: Session = Depends(get_db)):
     """Closed signals grouped by their advisory insight verdict, to see whether it is worth anything."""
     return signal_engine.verdict_stats(db)
 
+@app.post("/api/explain/test")
+async def explain_test():
+    """Ask the AI to explain a sample signal now, to check the key and model work (uses 1 call)."""
+    import explain
+    return await asyncio.to_thread(explain.explainer.test)
+
 @app.post("/api/telegram/test")
 async def telegram_test():
     """Send a test message to your Telegram chat."""

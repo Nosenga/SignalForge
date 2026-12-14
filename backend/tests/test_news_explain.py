@@ -282,3 +282,30 @@ class EngineNewsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigTests(unittest.TestCase):
+    def test_blank_provider_guessed_from_key_and_provider_name_as_model_ignored(self):
+        ex = explain.Explainer()
+        with mock.patch.multiple(settings, llm_provider="", llm_api_key="AQ.not-a-real-key", llm_model="gemini"):
+            self.assertEqual(ex.provider(), "gemini")
+            self.assertEqual(ex.model(), "gemini-flash-lite-latest")
+            self.assertTrue(ex.enabled())
+        with mock.patch.multiple(settings, llm_provider="", llm_api_key="gsk_x"):
+            self.assertEqual(ex.provider(), "groq")
+
+    def test_off_and_missing_key_explained(self):
+        ex = explain.Explainer()
+        with mock.patch.multiple(settings, llm_provider="off", llm_api_key="k"):
+            self.assertFalse(ex.enabled())
+            self.assertIn("LLM_PROVIDER=off", ex.status()["problem"])
+        with mock.patch.multiple(settings, llm_provider="gemini", llm_api_key=""):
+            self.assertIn("empty", ex.test()["problem"])
+
+    def test_test_button_reports_provider_error(self):
+        ex = explain.Explainer()
+        with mock.patch.multiple(settings, llm_provider="gemini", llm_api_key="k"), \
+             mock.patch.object(explain, "_post", side_effect=TimeoutError()):
+            r = ex.test()
+        self.assertFalse(r["ok"])
+        self.assertIn("TimeoutError", r["problem"])

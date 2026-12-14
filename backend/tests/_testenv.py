@@ -11,7 +11,9 @@ os.environ.update({
     "DATABASE_URL": f"sqlite:///{os.path.join(_tmp, 'test.db')}",
     "AUTO_SCAN": "false",
     "TWELVEDATA_API_KEY": "",
+    "DATA_PROVIDER": "twelvedata",  # never touch a real MT5 terminal from tests
     "FALLBACK_PROVIDER": "",
+    "MT5_LOGIN": "", "MT5_PASSWORD": "", "MT5_SERVER": "", "MT5_PATH": "",
     "OANDA_API_TOKEN": "",
     "SIGNAL_SYMBOLS": "XAUUSD,EURUSD,USDJPY",   # the tests still cover EURUSD (off by default live)
     "SIGNAL_INTERVALS": "1h,15min",

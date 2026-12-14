@@ -240,6 +240,7 @@
       </h2>
       <div class="controls">
         <span class="text-3" style="font-size:.8125rem" id="tgState">Telegram: –</span>
+        <button class="btn btn-ghost btn-sm" id="aiBtn">Test AI note</button>
         <button class="btn btn-ghost btn-sm" id="tgBtn">Send test alert</button>
       </div>
     </div>
@@ -356,7 +357,7 @@ function renderChips(s) {
     : chip(n.usable ? 'ok' : 'bad', `News: ${n.usable ? n.mode : 'calendar down'}`,
       n.usable ? `ForexFactory calendar, updated ${n.fetched_at ? fmtTime(n.fetched_at) : '–'}` : (n.error || 'No calendar data: check ForexFactory yourself')));
   const l = s.llm || {};
-  out.push(!l.enabled ? chip('', 'AI notes: off (rule-based)', 'Set LLM_PROVIDER and LLM_API_KEY in .env (see SIGNALS.md)')
+  out.push(!l.enabled ? chip(l.problem && !/=off/.test(l.problem) ? 'bad' : '', 'AI notes: off (rule-based)', l.problem || 'Set LLM_PROVIDER and LLM_API_KEY in .env (see SIGNALS.md)')
     : chip(l.last_error || l.cooling_down ? 'warn' : 'ok', `AI notes: ${l.provider}`,
       l.last_error ? `Using rule-based text: ${l.last_error}` : `${l.calls_today} of ${l.max_calls_per_day} calls today`));
   const pos = s.positioning || {};
@@ -585,6 +586,17 @@ async function loadStats() {
       </tbody></table></div><p class="foot-note">${esc(vs.note)}</p>`;
   } catch (e) { /* optional */ }
 }
+
+$('aiBtn').onclick = async () => {
+  const btn = $('aiBtn'); btn.disabled = true; btn.textContent = 'Asking AI…';
+  try {
+    const r = await api('/api/explain/test', {method:'POST'});
+    if (r.ok) toast(`AI notes work (${r.source}, ${r.model}): ${r.why}`, 'success');
+    else toast('AI notes not working: ' + (r.problem || 'unknown'), 'error');
+    loadStatus();
+  } catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Test AI note'; }
+};
 
 $('tgBtn').onclick = async () => {
   try { await api('/api/telegram/test', {method:'POST'}); toast('Test message sent to Telegram', 'success'); }

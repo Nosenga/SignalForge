@@ -139,11 +139,48 @@ class Explainer:
 
     @staticmethod
     def provider() -> str:
-        p = (settings.llm_provider or "off").strip().lower()
-        return p if p in DEFAULT_MODELS else "off"
+        """LLM_PROVIDER, or a guess from the key when it is left blank. Only "off" (or no key) switches it off."""
+        p = (settings.llm_provider or "").strip().lower()
+        if p in DEFAULT_MODELS or p == "off":
+            return p
+        key = settings.llm_api_key.strip()
+        if not key:
+            return "off"
+        if key.startswith("gsk_"):
+            return "groq"
+        if key.startswith("sk-or-"):
+            return "openrouter"
+        return "gemini"
 
     def model(self) -> str:
-        return settings.llm_model.strip() or DEFAULT_MODELS.get(self.provider(), "")
+        m = settings.llm_model.strip()
+        if m.lower() in DEFAULT_MODELS or m.lower() in ("off", "default", "auto"):
+            m = ""                                   # a provider name is not a model name
+        return m or DEFAULT_MODELS.get(self.provider(), "")
+
+    def config_problem(self) -> str:
+        """Plain-English reason the AI notes are off, or "" when they are on."""
+        p = (settings.llm_provider or "").strip().lower()
+        if p == "off":
+            return "LLM_PROVIDER=off in .env: set it to gemini (or groq / openrouter)."
+        if not settings.llm_api_key.strip():
+            return "LLM_API_KEY is empty in .env."
+        if p and p not in DEFAULT_MODELS:
+            return f"LLM_PROVIDER={p} is not one of gemini, groq, openrouter, off."
+        return ""
+
+    def test(self) -> dict:
+        """One real call with a sample signal, ignoring the daily cap's cooldown. For the dashboard's test button."""
+        if not self.enabled():
+            return {"ok": False, "source": "rules", "problem": self.config_problem()}
+        sample = {"symbol": "XAUUSD", "timeframe": "H4", "strategy": "EMA_Pullback_H4", "side": "BUY",
+                  "setup": "pullback", "entry": 3700.0, "sl": 3610.0, "tp": 3880.0, "tp1": 3790.0,
+                  "reason": "Pullback to EMA20 in a rising trend, bullish close, RSI 55", "indicators": {"rsi14": 55.0,
+                  "atr14": 36.0}, "htf_trend": None}
+        self.cooldown_until = None
+        out = self.explain(sample)
+        return {"ok": out["source"] != "rules", "source": out["source"], "model": self.model(),
+                "why": out["why"], "problem": "" if out["source"] != "rules" else (self.last_error or "unknown")}
 
     def enabled(self) -> bool:
         return self.provider() != "off" and bool(settings.llm_api_key.strip())
@@ -208,7 +245,8 @@ class Explainer:
 
     def status(self) -> dict:
         return {"provider": self.provider(), "model": self.model() if self.provider() != "off" else None,
-                "enabled": self.enabled(), "calls_today": self.calls_today,
+                "enabled": self.enabled(), "problem": "" if self.enabled() else self.config_problem(),
+                "calls_today": self.calls_today,
                 "max_calls_per_day": settings.llm_max_calls_per_day,
                 "cooling_down": bool(self.cooldown_until and datetime.now(timezone.utc) < self.cooldown_until),
                 "last_error": self.last_error,

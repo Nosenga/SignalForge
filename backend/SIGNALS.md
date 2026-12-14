@@ -235,3 +235,15 @@ compares the predicted and actual win rate per band on real closed signals. Only
 seriously if High clearly beats Low over 50+ closed signals each.
 To retrain on fresh data: run `fetch_mt5_history.py` (see the file for which Python), then
 `python ml_filter.py`. The engine picks up the new model file by itself.
+
+## More setups (`strategies/extra.py`, added 2026-12-14)
+Five extra setups, rules fixed before testing: `Donchian_Break` (20-candle breakout), `SR_Retest`
+(broken swing high/low retested as support/resistance), `Session_Break` (Asian range 00:00-07:00 UTC
+broken in the London morning, below H4 only), `RSI2_Dip` (RSI(2) dip in the EMA200 trend) and
+`BB_Squeeze` (Bollinger squeeze breakout). Named like the others, e.g. `Donchian_Break_M15`.
+
+`python strategy_study.py` -> `reports/strategy_study.md` tests all 38 setup x symbol x timeframe
+combinations on HFM MT5 history with real spread and swap, newest 30% held out. Only
+**Donchian_Break_M15 on XAUUSD** passed, so it is the only one switched on, for gold only:
+`ACTIVE_STRATEGIES` now accepts `NAME:SYMBOL` (`Donchian_Break_M15:XAUUSD`). The others still
+show in the backfill view for comparison.

@@ -266,7 +266,7 @@ RISK_REWARD=2.0
 SKIP_WEEKEND_BARS=true
 HTF_FILTER=true
 HTF_INTERVAL=4h
-ACTIVE_STRATEGIES=EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,EMA_Pullback_M15,SMC_Sweep_M15
+ACTIVE_STRATEGIES=EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1
 ```
 
 **Telegram alerts (optional, free)**
@@ -337,12 +337,12 @@ Full rules are in [`backend/SIGNALS.md`](backend/SIGNALS.md). Sells mirror buys.
 
 ### 2. EMA Pullback (`EMA_Pullback_H4`, `_H1`, `_M15`)
 - **Buy:** EMA20 > EMA50 > EMA200, the candle dips to EMA20 and closes back above it as a bullish candle, RSI14 > 50. Not repeated within 5 candles.
-- **Live on:** H4, M15
+- **Live on:** H4 (M15 off since Dec 14 2026: lost after spread)
 
 ### 3. SMC Sweep (`SMC_Sweep_H4`, `_H1`, `_M15`)
 - **Buy:** above EMA200, a wick sweeps the last swing low and closes back above it, then a close above the last swing high (BOS) within 20 candles, then a retest of the fair value gap within 15 candles
 - **Stop:** 0.25 × ATR beyond the sweep low (1 to 4 ATR)
-- **Live on:** H4, M15
+- **Live on:** H4 (M15 off since Dec 14 2026: lost after spread)
 
 ### Shared rules
 - **Entry:** close of the signal candle (enter at market and check the spread)

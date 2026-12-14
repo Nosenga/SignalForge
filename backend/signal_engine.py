@@ -423,6 +423,8 @@ class SignalEngine:
             last = len(candles) - 1
             ev = ema_trend.evaluate_at(candles, digits, last, ind)
             smc_sigs, smc_state = smc.scan(candles, ind, digits, start=max(0, last - 200))
+            extra_sigs = [(x, n) for i, x, n in extra.scan(candles, extra.compute(candles, ind), digits, interval,
+                                                           start=last) if i == last]
             trend_at = self._htf_trend(symbol, interval, now)
         except (ProviderError, ValueError) as e:
             result.update(status="error", error=str(e))
@@ -467,6 +469,21 @@ class SignalEngine:
                                                  result.get("htf_trend")))
                 result["status"] = "signal"
 
+        # Extra setups (strategies/extra.py), each stored as its own strategy. Most are off: only
+        # setups that passed reports/strategy_study.md are in ACTIVE_STRATEGIES.
+        for x_ev, x_name in extra_sigs:
+            if not self._htf_ok(trend_at, x_ev, bar_close):
+                skip = f"{x_name} {x_ev.side} skipped: {htf_name} trend disagrees"
+                result["note"] = "; ".join([skip] + ([result["note"]] if result.get("note") else []))
+                continue
+            x = {"side": x_ev.side, "strategy": x_name, "entry": x_ev.entry, "sl": x_ev.sl, "tp": x_ev.tp,
+                 "reason": x_ev.reason}
+            if not stale:
+                x.update(self._store(db, symbol, interval, x_ev, x_name, provider, step, result.get("htf_trend")))
+                if x.get("signal_id"):
+                    result["status"] = "signal"
+            result.setdefault("extra", []).append(x)
+
         if not ev.side:
             return result
 
@@ -486,8 +503,8 @@ class SignalEngine:
         NEWS_GUARD=hold mode a signal inside a news window is saved as HELD: it is shown and
         alerted as "don't enter", but never tracked. The explanation can't change the signal."""
         bar_close = ev.bar_time + step
-        if not self.is_active(name):
-            return {"note": f"{name} is not in ACTIVE_STRATEGIES, so the signal was not saved."}
+        if not self.is_active(name, symbol):
+            return {"note": f"{name} is not in ACTIVE_STRATEGIES for {symbol}, so the signal was not saved."}
         strategy = self._get_strategy(db, name)
         if not strategy.is_active:
             return {"note": f"{name} is disabled, so the signal was not saved."}
@@ -581,6 +598,10 @@ class SignalEngine:
                         continue
                     ind = ema_trend.compute(candles)
                     smc_sigs, _ = smc.scan(candles, ind, digits, start=warmup)
+                    extra_at: Dict[int, list] = {}
+                    for i, x_ev, x_name in extra.scan(candles, extra.compute(candles, ind), digits, interval,
+                                                      start=warmup):
+                        extra_at.setdefault(i, []).append((x_ev, x_name))
                     try:
                         trend_at = self._htf_trend(symbol, interval, now)
                     except ProviderError as e:
@@ -597,6 +618,7 @@ class SignalEngine:
                             found.append((ev, ema_trend.strategy_name(ev.setup, interval)))
                         if i in smc_sigs:
                             found.append((smc_sigs[i], smc.strategy_name(interval)))
+                        found += extra_at.get(i, [])
                         for ev, name in found:
                             if not self._htf_ok(trend_at, ev, candles[i].time + step):
                                 continue
@@ -615,7 +637,7 @@ class SignalEngine:
                                 "interval": interval,
                                 "timeframe": ema_trend.TF_NAMES.get(interval, interval),
                                 "strategy": name,
-                                "active": self.is_active(name),
+                                "active": self.is_active(name, symbol),
                                 "setup": ev.setup,
                                 "side": ev.side,
                                 "entry": ev.entry,
@@ -657,6 +679,7 @@ class SignalEngine:
             "strategies": sorted(
                 [ema_trend.strategy_name(s, i) for s in ema_trend.SETUP_NAMES for i in self.intervals]
                 + [smc.strategy_name(i) for i in self.intervals]
+                + [n for i in self.intervals for n in extra.names_for(i)]
             ),
             "active_strategies": sorted(self.active) or "all",
             "htf_filter": self.htf,

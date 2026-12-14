@@ -48,7 +48,10 @@ class Settings(BaseSettings):
     htf_interval: str = "4h"
     # Setups that create live signals. Others still show in the backfill for comparison.
     # Leave blank to make every setup live.
-    active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,EMA_Pullback_M15,SMC_Sweep_M15"
+    # NAME:SYMBOL = that symbol only. Donchian_Break_M15 passed on gold only (reports/strategy_study.md).
+    active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,Donchian_Break_M15:XAUUSD"
+    # EMA_Pullback_M15 and SMC_Sweep_M15 were switched off on 2026-12-14: they lost after real MT5 spread
+    # (reports/ml_filter_all_setups.md). Add them back here or in .env to turn them on again.
 
     # --- Alerts & result tracking (free) -------------------------------------
     telegram_bot_token: str = ""             # from @BotFather; blank = alerts off

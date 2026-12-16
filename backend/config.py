@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     # Leave blank to make every setup live.
     # NAME:SYMBOL = that symbol only. Donchian_Break_M15 passed on gold only (reports/strategy_study.md).
     active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,Donchian_Break_M15:XAUUSD"
+    # Watch-only tier: NAME:SYMBOL entries for symbols that did NOT pass the held-out test but came closest
+    # (reports/symbol_scan_all.md, 2026-12-16: GER40 +0.13R, HK50 +0.14R per trade, t < 1.8, could be luck).
+    # Their signals show on the dashboard marked UNPROVEN, are tracked separately (not in "All live signals"),
+    # and are not sent to Telegram unless WATCH_TELEGRAM=true. Only these entries apply to watch-only symbols.
+    # Blank = no watch-only tier. Needs DATA_PROVIDER=mt5 (indices are not on the free Twelve Data plan).
+    watch_strategies: str = "Donchian_Break_M15:GER40,Donchian_Break_M15:HK50"
+    watch_telegram: bool = False
     # EMA_Pullback_M15 and SMC_Sweep_M15 were switched off on 2026-12-14: they lost after real MT5 spread
     # (reports/ml_filter_all_setups.md). Add them back here or in .env to turn them on again.
 

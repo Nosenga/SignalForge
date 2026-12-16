@@ -13,6 +13,9 @@ SYMBOLS: Dict[str, Dict] = {
     "XAUUSD": {"twelvedata": "XAU/USD", "oanda": "XAU_USD", "digits": 2},
     "EURUSD": {"twelvedata": "EUR/USD", "oanda": "EUR_USD", "digits": 5},
     "USDJPY": {"twelvedata": "USD/JPY", "oanda": "USD_JPY", "digits": 3},
+    # Watch-only (unproven) symbols, MT5 data only: reports/symbol_scan_all.md
+    "GER40": {"digits": 2},
+    "HK50": {"digits": 2},
 }
 
 # Canonical interval -> provider-specific interval + length in seconds

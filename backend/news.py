@@ -38,8 +38,13 @@ def mode() -> str:
     return m if m in ("hold", "flag") else "off"
 
 
+INDEX_CURRENCIES = {"GER40": ["EUR"], "HK50": ["HKD", "CNY"]}   # stock indices -> the news that moves them
+
+
 def currencies(symbol: str) -> List[str]:
     s = symbol.upper()
+    if s in INDEX_CURRENCIES:
+        return list(INDEX_CURRENCIES[s])
     out = [c for c in (s[:3], s[3:6]) if len(c) == 3 and c not in METALS]
     return out
 

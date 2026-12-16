@@ -62,6 +62,9 @@ def _parse_intervals() -> List[str]:
 
 
 class SignalEngine:
+    watch: set = frozenset()          # watch-only (UNPROVEN) NAME:SYMBOL entries
+    watch_symbols: list = []
+
     def __init__(self):
         self.intervals = _parse_intervals()
         self.symbols = [s.strip().upper() for s in settings.signal_symbols.split(",") if s.strip()]
@@ -71,6 +74,15 @@ class SignalEngine:
         ema_trend.SL_ATR_MULT = settings.sl_atr_mult
         ema_trend.RR = settings.risk_reward
         self.active = {s.strip() for s in settings.active_strategies.split(",") if s.strip()}
+        # Watch-only tier (UNPROVEN): NAME:SYMBOL pairs, see config.watch_strategies.
+        self.watch = {s.strip() for s in settings.watch_strategies.split(",") if ":" in s}
+        self.watch_symbols = []
+        for entry in sorted(self.watch):
+            sym = entry.split(":", 1)[1].strip().upper()
+            if sym not in SYMBOLS:
+                raise ValueError(f"Unknown watch symbol {sym}; add it to market_data/base.py SYMBOLS")
+            if sym not in self.symbols and sym not in self.watch_symbols:
+                self.watch_symbols.append(sym)
         self.htf = settings.htf_interval if settings.htf_filter else None
         if self.htf and self.htf not in INTERVALS:
             raise ValueError(f"Unsupported HTF_INTERVAL {self.htf}")
@@ -135,8 +147,34 @@ class SignalEngine:
                 errors.append(f"{p.name}: {e}")
         raise ProviderError(" | ".join(errors) or "No data provider configured")
 
+    def is_watch(self, name: str, symbol: Optional[str]) -> bool:
+        """True for a watch-only (UNPROVEN) setup on that symbol."""
+        return symbol is not None and f"{name}:{symbol}" in self.watch and not self._proven(name, symbol)
+
+    def _watch_intervals(self, symbol: str) -> List[str]:
+        """Timeframes a watch-only symbol is scanned on: only those of its watch entries."""
+        out = []
+        for interval in self.intervals:
+            names = [ema_trend.strategy_name(s, interval) for s in ema_trend.SETUP_NAMES]
+            names += [smc.strategy_name(interval)] + extra.names_for(interval)
+            if any(f"{n}:{symbol}" in self.watch for n in names):
+                out.append(interval)
+        return out
+
+    def scan_pairs(self) -> List[Tuple[str, str]]:
+        """(symbol, interval) pairs to scan: proven symbols on every timeframe, watch-only symbols on theirs."""
+        pairs = [(s, i) for i in self.intervals for s in self.symbols]
+        pairs += [(s, i) for s in self.watch_symbols for i in self._watch_intervals(s)]
+        return pairs
+
     def is_active(self, name: str, symbol: Optional[str] = None) -> bool:
-        """ACTIVE_STRATEGIES entries are a setup name (every symbol) or NAME:SYMBOL (that symbol only)."""
+        """ACTIVE_STRATEGIES entries are a setup name (every symbol) or NAME:SYMBOL (that symbol only).
+        Watch-only symbols take only their own WATCH_STRATEGIES entries."""
+        if symbol is not None and symbol in self.watch_symbols:
+            return f"{name}:{symbol}" in self.watch
+        return self._proven(name, symbol) or self.is_watch(name, symbol)
+
+    def _proven(self, name: str, symbol: Optional[str] = None) -> bool:
         return not self.active or name in self.active or (symbol is not None and f"{name}:{symbol}" in self.active)
 
     def _htf_trend(self, symbol: str, interval: str, now: datetime):
@@ -161,11 +199,7 @@ class SignalEngine:
             self._pending = []
             if news.mode() != "off":
                 news.calendar.refresh(now)      # at most once an hour; never raises
-            results = [
-                self._scan_symbol(db, symbol, interval, now)
-                for interval in self.intervals
-                for symbol in self.symbols
-            ]
+            results = [self._scan_symbol(db, symbol, interval, now) for symbol, interval in self.scan_pairs()]
             positioning.refresh(self.symbols, now)   # COT at most every 12h, sentiment hourly; never raises
             self._enrich(db, results, now)
             self.retire_unscanned(db, now)
@@ -237,8 +271,14 @@ class SignalEngine:
         if not notifier.enabled():
             return
         for a in new_signals:
-            notifier.send(notifier.signal_message(**a))
+            watch = a.pop("watch_only", False)
+            if watch and not settings.watch_telegram:
+                continue
+            notifier.send(("⚠ UNPROVEN (watch-only, did not pass the backtest)\n" if watch else "")
+                          + notifier.signal_message(**a))
         for t in tracked:
+            if t.get("watch_only") and not settings.watch_telegram:
+                continue
             if t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
                 notifier.send(notifier.tp1_message(t["symbol"], t["timeframe"], t["strategy"], t["side"],
                                                    t["entry"], t["exit"], t.get("fraction", 0.5)))
@@ -274,7 +314,8 @@ class SignalEngine:
                               settings.signal_expiry_bars)
             base = {"id": sig.id, "symbol": sig.symbol, "interval": interval,
                     "timeframe": ema_trend.TF_NAMES.get(interval, interval),
-                    "strategy": sig.strategy_name, "side": sig.side, "entry": sig.entry_price}
+                    "strategy": sig.strategy_name, "side": sig.side, "entry": sig.entry_price,
+                    "watch_only": bool(payload.get("watch_only"))}
             if out["tp1_index"] is not None and not payload.get("tp1_hit"):
                 payload["tp1_hit"] = (after[out["tp1_index"]].time + step).isoformat()
                 sig.raw_payload = json.dumps(payload)
@@ -304,11 +345,12 @@ class SignalEngine:
         They are marked RETIRED and left out of results. Returns how many were retired."""
         now = now or datetime.now(timezone.utc)
         n = 0
+        pairs = set(self.scan_pairs())
         for sig in db.query(Signal).filter(Signal.status == "PENDING").all():
             payload = sig._payload()
             if payload.get("source") != "signal_engine":
                 continue
-            if sig.symbol in self.symbols and payload.get("interval") in self.intervals:
+            if (sig.symbol, payload.get("interval")) in pairs:
                 continue
             payload["result"] = {"status": "RETIRED", "at": now.isoformat(),
                                  "detail": f"{sig.symbol} {payload.get('interval')} is no longer scanned"}
@@ -329,7 +371,10 @@ class SignalEngine:
                 continue
             if sig.status not in ("WIN", "LOSS", "EXPIRED"):
                 continue
-            for key in (sig.strategy_name, "ALL"):
+            # Watch-only (UNPROVEN) results are kept apart and never mixed into "ALL".
+            keys = ((f"{sig.strategy_name} {sig.symbol} (unproven)", "UNPROVEN") if sig._payload().get("watch_only")
+                    else (sig.strategy_name, "ALL"))
+            for key in keys:
                 g = groups.setdefault(key, {"strategy": key, "signals": 0, "wins": 0, "losses": 0, "expired": 0, "net_r": 0.0})
                 g["signals"] += 1
                 g["wins"] += sig.status == "WIN"
@@ -342,7 +387,8 @@ class SignalEngine:
             g["win_rate"] = round(100 * g["wins"] / decided, 1) if decided else None
             g["net_r"] = round(g["net_r"], 1)
             out.append(g)
-        out.sort(key=lambda g: (g["strategy"] == "ALL", g["strategy"]))
+        out.sort(key=lambda g: ("unproven" in g["strategy"] or g["strategy"] == "UNPROVEN",
+                                g["strategy"] in ("ALL", "UNPROVEN"), g["strategy"]))
         return {"open": open_count, "summary": out}
 
     def verdict_stats(self, db: Session) -> dict:
@@ -523,6 +569,7 @@ class SignalEngine:
             return {"signal_id": existing.id, "new": False}
 
         timeframe = ema_trend.TF_NAMES.get(interval, interval)
+        watch = self.is_watch(name, symbol)
         news_ctx = news.calendar.check(symbol, bar_close)
         held = news_ctx["hold"]
         sig_in = {
@@ -552,6 +599,7 @@ class SignalEngine:
                 "reason": ev.reason,
                 "news": {k: news_ctx[k] for k in ("status", "note", "blocking", "upcoming")},
                 "why": why["why"], "why_caution": why["caution"], "why_source": why["source"],
+                **({"watch_only": True} if watch else {}),
             }, **scale)),
         )
         db.add(sig)
@@ -564,7 +612,7 @@ class SignalEngine:
             "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
             "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
             "why": why["why"], "caution": why["caution"], "why_source": why["source"],
-            "news_note": news_ctx["note"], "held": held,
+            "news_note": news_ctx["note"], "held": held, "watch_only": watch,
         }
         self._new_alerts.append(alert)
         self._pending.append((alert, sig.id, sig_in, news_ctx, interval))
@@ -675,6 +723,8 @@ class SignalEngine:
             "fallback_provider": self.fallback.name if self.fallback else None,
             "usage": {p.name: p.usage() for p in self._providers()},
             "symbols": self.symbols,
+            "watch_symbols": self.watch_symbols,
+            "watch_strategies": sorted(self.watch),
             "intervals": self.intervals,
             "strategies": sorted(
                 [ema_trend.strategy_name(s, i) for s in ema_trend.SETUP_NAMES for i in self.intervals]

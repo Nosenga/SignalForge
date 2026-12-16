@@ -76,6 +76,8 @@
   details.more summary { cursor:pointer; color:var(--text-3); font-size:.75rem; }
   details.more ul { margin:.4rem 0 0; padding-left:1rem; color:var(--text-3); font-size:.75rem; line-height:1.5; }
   .held-tag { color:var(--yellow); font-weight:700; font-size:.78rem; }
+  .tcard.watch { border-style:dashed; }
+  .watch-tag { color:var(--yellow); font-size:.78rem; }
 
   /* market rows */
   .mrow-table td { vertical-align:middle; }
@@ -445,6 +447,9 @@ function levelRow(label, v, entry, cls = '') {
     <button class="copy" data-v="${v}" data-l="${label}" title="Copy ${label}">copy</button>`;
 }
 
+const watchBadge = (s) => s.watch_only
+  ? '<span class="badge badge-yellow" title="Watch-only: this setup did NOT pass the held-out backtest on this symbol (reports/symbol_scan_all.md). Tracked separately to see if it holds up.">UNPROVEN</span>' : '';
+
 const mlBadge = (s) => s.ml_p == null ? '' :
   `<span class="badge ${s.ml_band === 'High' ? 'badge-green' : s.ml_band === 'Low' ? 'badge-red' : 'badge-yellow'}" title="Advisory ML score: estimated win chance ${Math.round(s.ml_p * 100)}% (typical ${Math.round((s.ml_base || 0) * 100)}%). Never blocks a signal. Unproven: coin flip on past data.">🤖 ML ${esc(s.ml_band)} ${Math.round(s.ml_p * 100)}%</span>`;
 
@@ -453,12 +458,13 @@ function tradeCard(s) {
   const factors = (s.verdict_factors || []).filter(f => !f.startsWith('News:'));
   const plan = s.tp1_price != null
     ? `<div class="plan">${s.tp1_hit ? '✓ TP1 reached: half banked, stop moved to entry. ' : ''}Plan: close half at <b>TP1</b>, move the stop to entry, let the rest run to <b>TP2</b>.</div>` : '';
-  return `<div class="glass tcard content-fade-in ${held ? 'held' : ''}">
+  return `<div class="glass tcard content-fade-in ${held ? 'held' : ''} ${s.watch_only ? 'watch' : ''}">
     <div class="tcard-head">
       <div><div class="tcard-title">${sideBadge(s.side)}<span class="sym">${esc(s.symbol)}</span><span class="tf">${esc(tfOf(s))}</span></div>
         <div class="meta">${esc(setupName(s.strategy_name))} · ${fmtTime(s.timestamp)} (${ago(s.timestamp)})</div></div>
-      <div style="display:flex;gap:.25rem;flex-wrap:wrap;justify-content:flex-end">${verdictBadge(s)}${mlBadge(s)}</div>
+      <div style="display:flex;gap:.25rem;flex-wrap:wrap;justify-content:flex-end">${watchBadge(s)}${verdictBadge(s)}${mlBadge(s)}</div>
     </div>
+    ${s.watch_only ? '<div class="watch-tag">👀 Watch-only: not proven in testing. Demo only, or just watch it.</div>' : ''}
     ${held ? '<div class="held-tag">⏸ Held back for news: do not enter</div>' : ''}
     <div class="levels">
       ${levelRow('Entry', s.entry_price, s.entry_price)}
@@ -507,7 +513,7 @@ function detailRow(s) {
 function renderSignals(rows) {
   $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="sig-row ${openRows.has(s.id) ? 'open' : ''}" data-id="${s.id}">
       <td><span class="caret">▶</span></td>
-      <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)} <span class="tf">${esc(tfOf(s))}</span></td><td>${sideBadge(s.side)}</td>
+      <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)} <span class="tf">${esc(tfOf(s))}</span> ${watchBadge(s)}</td><td>${sideBadge(s.side)}</td>
       <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td>
       <td class="num text-green">${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}</td>
       <td class="hide-sm">${esc(setupName(s.strategy_name))}</td><td class="hide-sm">${verdictBadge(s)}</td>
@@ -580,7 +586,7 @@ async function loadStats() {
       ? `${signed(all.net_r)}<span class="text-3" style="font-size:1rem"> · ${all.wins}W ${all.losses}L</span>`
       : '<span class="text-3" style="font-size:1rem">none closed yet</span>';
     if (st.summary.length) $('liveStats').innerHTML = `<div class="table-wrap content-fade-in"><table class="table"><thead><tr><th>Setup</th><th class="num">Closed</th><th class="num">Wins (TP)</th><th class="num">Losses (SL)</th><th class="num">Expired</th><th class="num">Win rate</th><th class="num">Net</th></tr></thead><tbody>
-      ${st.summary.map(g => `<tr class="${g.strategy === 'ALL' ? 'row-strong' : ''}"><td>${esc(g.strategy === 'ALL' ? 'All live signals' : g.strategy)}</td>
+      ${st.summary.map(g => `<tr class="${g.strategy === 'ALL' || g.strategy === 'UNPROVEN' ? 'row-strong' : ''}"><td>${esc(g.strategy === 'ALL' ? 'All live signals' : g.strategy === 'UNPROVEN' ? 'All watch-only (unproven)' : g.strategy)}</td>
         <td class="num">${g.signals}</td><td class="num text-green">${g.wins}</td><td class="num text-red">${g.losses}</td><td class="num">${g.expired}</td>
         <td class="num">${g.win_rate == null ? '–' : g.win_rate + '%'}</td><td class="num">${signed(g.net_r)}</td></tr>`).join('')}
       </tbody></table></div>

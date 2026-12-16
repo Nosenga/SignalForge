@@ -48,6 +48,7 @@ def load(sym, interval, floor):
     df = pd.read_csv(path(sym, interval))
     df["time"] = pd.to_datetime(df["time"], utc=True)
     df["spread"] = df["spread"].clip(lower=floor)
+    df = df.drop_duplicates("time", keep="last").sort_values("time").reset_index(drop=True)
     gaps = df["time"].diff().dt.total_seconds()
     want = {"4h": 14400, "1h": 3600, "15min": 900, "5min": 300}[interval]
     # skip any early stretch stored at a coarser timeframe (gold "H4" before 2017 is daily)

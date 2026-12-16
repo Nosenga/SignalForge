@@ -1,0 +1,118 @@
+"""Watch-only (UNPROVEN) tier: GER40 / HK50 Donchian_Break_M15 signals that did not pass the backtest."""
+import json
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _testenv  # noqa: E402,F401
+
+from config import settings  # noqa: E402
+
+T0 = datetime(2026, 12, 8, 10, tzinfo=timezone.utc)
+
+
+class WatchTierTests(unittest.TestCase):
+    def setUp(self):
+        from database import Base, SessionLocal, engine as db_engine
+        import signal_engine
+        Base.metadata.drop_all(bind=db_engine)
+        Base.metadata.create_all(bind=db_engine)
+        self.db = SessionLocal()
+        self.mod = signal_engine
+        with mock.patch.object(settings, "watch_strategies", "Donchian_Break_M15:GER40,Donchian_Break_M15:HK50"), \
+                mock.patch.object(settings, "active_strategies", "EMA_Trend_H1,Donchian_Break_M15:XAUUSD"):
+            self.eng = signal_engine.SignalEngine()
+        self.eng.symbols = ["XAUUSD", "USDJPY"]
+        self.eng.intervals = ["4h", "1h", "15min"]
+        self.eng._new_alerts, self.eng._pending = [], []
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_watch_symbols_scan_only_their_timeframe(self):
+        self.assertEqual(self.eng.watch_symbols, ["GER40", "HK50"])
+        pairs = self.eng.scan_pairs()
+        self.assertIn(("GER40", "15min"), pairs)
+        self.assertIn(("HK50", "15min"), pairs)
+        self.assertNotIn(("GER40", "1h"), pairs)
+        self.assertNotIn(("GER40", "4h"), pairs)
+        self.assertIn(("XAUUSD", "4h"), pairs)
+
+    def test_only_watch_entries_apply_to_watch_symbols(self):
+        e = self.eng
+        self.assertTrue(e.is_active("Donchian_Break_M15", "GER40"))
+        self.assertTrue(e.is_watch("Donchian_Break_M15", "GER40"))
+        self.assertFalse(e.is_active("EMA_Trend_H1", "GER40"))           # proven-for-all setup, not for watch
+        self.assertFalse(e.is_active("Donchian_Break_M15", "USDJPY"))
+        self.assertTrue(e.is_active("Donchian_Break_M15", "XAUUSD"))
+        self.assertFalse(e.is_watch("Donchian_Break_M15", "XAUUSD"))     # proven on gold
+
+    def _ev(self, price=24000.0):
+        return SimpleNamespace(bar_time=T0, side="BUY", setup="donchian", entry=price, sl=price - 50,
+                               tp=price + 100, reason="Close broke the 20-candle high", indicators={"close": price})
+
+    def test_store_marks_unproven_and_skips_telegram(self):
+        from models import Signal
+        out = self.eng._store(self.db, "GER40", "15min", self._ev(), "Donchian_Break_M15", "mt5", timedelta(minutes=15))
+        self.assertTrue(out["new"])
+        sig = self.db.get(Signal, out["signal_id"])
+        self.assertTrue(sig.watch_only)
+        self.assertTrue(self.eng._new_alerts[0]["watch_only"])
+        with mock.patch.object(self.mod.notifier, "enabled", return_value=True), \
+                mock.patch.object(self.mod.notifier, "send") as send:
+            self.eng._send_alerts(self.eng._new_alerts, [{"watch_only": True, "result": "WIN"}])
+        send.assert_not_called()
+
+    def test_watch_telegram_true_labels_alert(self):
+        self.eng._store(self.db, "HK50", "15min", self._ev(), "Donchian_Break_M15", "mt5", timedelta(minutes=15))
+        with mock.patch.object(settings, "watch_telegram", True), \
+                mock.patch.object(self.mod.notifier, "enabled", return_value=True), \
+                mock.patch.object(self.mod.notifier, "send") as send:
+            self.eng._send_alerts(self.eng._new_alerts, [])
+        self.assertIn("UNPROVEN", send.call_args[0][0])
+
+    def test_proven_signal_not_marked(self):
+        from models import Signal
+        out = self.eng._store(self.db, "XAUUSD", "15min", self._ev(2650.0), "Donchian_Break_M15", "mt5",
+                              timedelta(minutes=15))
+        self.assertFalse(self.db.get(Signal, out["signal_id"]).watch_only)
+
+    def test_live_stats_keep_unproven_apart(self):
+        from models import Signal, Strategy
+        st = Strategy(name="Donchian_Break_M15", is_active=True)
+        self.db.add(st); self.db.commit()
+        for sym, watch, r in (("XAUUSD", False, 2.0), ("GER40", True, -1.0)):
+            p = {"source": "signal_engine", "interval": "15min", "result": {"status": "WIN" if r > 0 else "LOSS", "r": r}}
+            if watch:
+                p["watch_only"] = True
+            self.db.add(Signal(strategy_id=st.id, symbol=sym, side="BUY", entry_price=1, sl_price=0, tp_price=2,
+                               status="WIN" if r > 0 else "LOSS", timestamp=T0, raw_payload=json.dumps(p)))
+        self.db.commit()
+        g = {x["strategy"]: x for x in self.eng.live_stats(self.db)["summary"]}
+        self.assertEqual((g["ALL"]["signals"], g["ALL"]["net_r"]), (1, 2.0))
+        self.assertEqual((g["UNPROVEN"]["signals"], g["UNPROVEN"]["net_r"]), (1, -1.0))
+        self.assertIn("Donchian_Break_M15 GER40 (unproven)", g)
+
+    def test_open_watch_signal_not_retired(self):
+        from models import Signal, Strategy
+        st = Strategy(name="Donchian_Break_M15", is_active=True)
+        self.db.add(st); self.db.commit()
+        sig = Signal(strategy_id=st.id, symbol="GER40", side="BUY", entry_price=1, sl_price=0, tp_price=2,
+                     status="PENDING", timestamp=T0,
+                     raw_payload=json.dumps({"source": "signal_engine", "interval": "15min", "watch_only": True}))
+        self.db.add(sig); self.db.commit()
+        self.assertEqual(self.eng.retire_unscanned(self.db), 0)
+
+    def test_news_currencies_for_indices(self):
+        import news
+        self.assertEqual(news.currencies("GER40"), ["EUR"])
+        self.assertEqual(news.currencies("HK50"), ["HKD", "CNY"])
+
+
+if __name__ == "__main__":
+    unittest.main()

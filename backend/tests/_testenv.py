@@ -20,6 +20,8 @@ os.environ.update({
     "SKIP_WEEKEND_BARS": "false",
     "HTF_FILTER": "false",
     "ACTIVE_STRATEGIES": "",
+    "WATCH_STRATEGIES": "",       # watch-only tier off; test_watch_tier.py switches it on
+    "WATCH_TELEGRAM": "false",
     "SL_ATR_MULT": "1.5",
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_CHAT_ID": "",

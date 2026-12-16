@@ -1,10 +1,10 @@
 # Symbol scan: SignalForge H4/H1 setups on other HFM symbols (held-out, real spread and swap)
 
-Generated 2026-12-12 13:57 UTC by `python symbol_scan.py`. Read-only.
+Generated 2026-12-12 21:10 UTC by `python symbol_scan.py`. Read-only.
 
 Live setups only: H4 = EMA_Pullback, EMA_Trend, SMC_Sweep; H1 = EMA_Trend with the H4 trend filter. Current exit (TP 2R). Spread never below the last year's median; today's HFM swap.
 
-17 new symbols x 2 timeframe(s) tested, so the bar for a real candidate is **t >= 2.97** on the newest 30% (Bonferroni, one-sided 5%), plus 100+ trades, positive at 1.5x spread and positive on the older 70%. Promising = t >= 2 with the rest.
+18 new symbols x 2 timeframe(s) tested, so the bar for a real candidate is **t >= 2.99** on the newest 30% (Bonferroni, one-sided 5%), plus 100+ trades, positive at 1.5x spread and positive on the older 70%. Promising = t >= 2 with the rest.
 
 | Symbol | TF | Median spread | Older 70%: trades / avg R | Newest 30% from | Trades | Win % | Avg R | t | Total R | Max DD R | Avg R at 1.5x spread | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -27,6 +27,7 @@ Live setups only: H4 = EMA_Pullback, EMA_Trend, SMC_Sweep; H1 = EMA_Trend with t
 | XAGUSD | 4H | 0.07 | 472 / -0.270 | 2024-04-12 | 188 | 36.2 | -0.011 | -0.11 | -2.1 | 54.0 | -0.042 | no |
 | GBPJPY | 4H | 0.029 | 621 / +0.035 | 2023-03-01 | 306 | 36.3 | -0.016 | -0.19 | -4.8 | 43.3 | -0.023 | no |
 | EURUSD | 1H | 0.00016 | 245 / -0.025 | 2024-07-20 | 101 | 33.7 | -0.055 | -0.39 | -5.6 | 19.9 | -0.069 | (reference) |
+| USDCNH | 4H | 0.00265 | 370 / -0.162 | 2025-02-03 | 149 | 43.6 | -0.050 | -0.46 | -7.5 | 26.7 | -0.237 | no |
 | AUDJPY | 1H | 0.027 | 136 / +0.002 | 2025-07-08 | 59 | 33.9 | -0.101 | -0.55 | -5.9 | 11.5 | -0.125 | no |
 | EURUSD | 4H | 0.00016 | 687 / -0.074 | 2023-03-01 | 293 | 33.1 | -0.059 | -0.72 | -17.1 | 35.2 | -0.085 | (reference) |
 | USDCHF | 1H | 0.00019 | 144 / +0.058 | 2025-07-08 | 66 | 31.8 | -0.125 | -0.73 | -8.2 | 19.6 | -0.198 | no |
@@ -47,4 +48,5 @@ Live setups only: H4 = EMA_Pullback, EMA_Trend, SMC_Sweep; H1 = EMA_Trend with t
 | USA500 | 4H | 0.5 | 356 / -0.111 | 2024-04-12 | 216 | 30.1 | -0.219 | -2.41 | -47.3 | 58.4 | -0.222 | no |
 | CADJPY | 4H | 0.031 | 324 / +0.029 | 2025-02-04 | 149 | 26.2 | -0.272 | -2.54 | -40.5 | 45.1 | -0.301 | no |
 | GBPJPY | 1H | 0.029 | 137 / +0.115 | 2025-07-08 | 79 | 22.8 | -0.381 | -2.77 | -30.1 | 29.1 | -0.403 | no |
+| USDCNH | 1H | 0.00265 | 82 / -0.188 | 2026-03-29 | 42 | 21.4 | -0.519 | -2.83 | -21.8 | 23.6 | -0.781 | no |
 | EURGBP | 4H | 0.00015 | 747 / -0.110 | 2023-03-01 | 298 | 23.8 | -0.351 | -4.8 | -104.6 | 109.6 | -0.372 | no |

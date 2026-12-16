@@ -50,6 +50,11 @@ class Signal(Base):
         return self._payload().get("tp1")
 
     @property
+    def watch_only(self):
+        """Watch-only tier: the setup did NOT pass the held-out backtest on this symbol (UNPROVEN)."""
+        return bool(self._payload().get("watch_only"))
+
+    @property
     def interval(self):
         return self._payload().get("interval")
 

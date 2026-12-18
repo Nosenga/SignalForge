@@ -50,12 +50,15 @@ class Settings(BaseSettings):
     # Leave blank to make every setup live.
     # NAME:SYMBOL = that symbol only. Donchian_Break_M15 passed on gold only (reports/strategy_study.md).
     active_strategies: str = "EMA_Pullback_H4,EMA_Trend_H4,SMC_Sweep_H4,EMA_Trend_H1,Donchian_Break_M15:XAUUSD"
-    # Watch-only tier: NAME:SYMBOL entries for symbols that did NOT pass the held-out test but came closest
-    # (reports/symbol_scan_all.md, 2026-12-16: GER40 +0.13R, HK50 +0.14R per trade, t < 1.8, could be luck).
+    # Watch-only tier: NAME:SYMBOL entries that did NOT pass the held-out test. 2026-12-16: GER40/HK50 Donchian M15
+    # came closest (reports/symbol_scan_all.md). 2026-12-18 (Godfrey's rule): every combo with a win rate above 40%
+    # on the newest 30% of history in reports/ma_cross_scan.md and symbol_scan_all.md. All were positive in R there,
+    # but none passed: many have under 100 test trades (HK50 MA_Cross_H4 21, FRA40 31) or lost on the older 70%.
+    # USDCNH H4 (43.6% wins but -0.05R) was left out because it lost money.
     # Their signals show on the dashboard marked UNPROVEN, are tracked separately (not in "All live signals"),
     # and are not sent to Telegram unless WATCH_TELEGRAM=true. Only these entries apply to watch-only symbols.
     # Blank = no watch-only tier. Needs DATA_PROVIDER=mt5 (indices are not on the free Twelve Data plan).
-    watch_strategies: str = "Donchian_Break_M15:GER40,Donchian_Break_M15:HK50"
+    watch_strategies: str = ("Donchian_Break_M15:GER40,Donchian_Break_M15:HK50,MA_Cross_H4:XAUUSD,MA_Cross_H4:USDJPY,MA_Cross_H4:EURUSD,MA_Cross_H4:AUDJPY,MA_Cross_H1:XAGUSD,MA_Cross_H4:USA100,MA_Cross_H4:USA30,MA_Cross_H4:JP225,MA_Cross_H4:FRA40,MA_Cross_H4:HK50,MA_Cross_H1:HK50,MA_Cross_H1:USOIL,MA_Cross_H4:UKOIL,EMA_Trend_H1:USA500,EMA_Trend_H1:XAGUSD,EMA_Trend_H1:USA30,EMA_Pullback_H4:HK50,EMA_Trend_H4:HK50,SMC_Sweep_H4:HK50")
     watch_telegram: bool = False
     # EMA_Pullback_M15 and SMC_Sweep_M15 were switched off on 2026-12-14: they lost after real MT5 spread
     # (reports/ml_filter_all_setups.md). Add them back here or in .env to turn them on again.

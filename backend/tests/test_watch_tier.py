@@ -108,6 +108,39 @@ class WatchTierTests(unittest.TestCase):
         self.db.add(sig); self.db.commit()
         self.assertEqual(self.eng.retire_unscanned(self.db), 0)
 
+    def test_ma_cross_setup(self):
+        from market_data.base import Candle
+        from strategies import ema_trend, extra
+        t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        closes = [100 + 0.2 * k for k in range(260)] + [151 - 1.0 * k for k in range(15)] + [137 + 1.5 * k for k in range(15)]
+        cs = [Candle(t + timedelta(hours=4 * k), c, c + 0.5, c - 0.5, c) for k, c in enumerate(closes)]
+        ind = extra.compute(cs, ema_trend.compute(cs))
+        hits = [(i, ev.side, n) for i, ev, n in extra.scan(cs, ind, 2, "4h", start=210) if n == "MA_Cross_H4"]
+        self.assertTrue(hits, "expected an EMA9/21 cross")
+        for i, side, _ in hits:
+            self.assertEqual(side, "BUY" if cs[i].close > ind["ema200"][i] else "SELL")
+            self.assertEqual(side, "BUY" if ind["ema9"][i] > ind["ema21"][i] else "SELL")
+        self.assertIn("MA_Cross_H1", extra.names_for("1h"))
+
+    def test_futures_symbols_map_to_broker_names(self):
+        from market_data.base import SYMBOLS
+        self.assertEqual(SYMBOLS["JP225"]["mt5"], "JP225.F")
+        self.assertEqual(SYMBOLS["FRA40"]["mt5"], "FRA40.F")
+        self.assertNotIn("mt5", SYMBOLS["USA100"])
+
+    def test_default_watch_list_is_valid(self):
+        with mock.patch.object(settings, "watch_strategies", type(settings).model_fields["watch_strategies"].default), \
+                mock.patch.object(settings, "active_strategies", type(settings).model_fields["active_strategies"].default):
+            eng = self.mod.SignalEngine()
+        eng.symbols, eng.intervals = ["XAUUSD", "USDJPY"], ["4h", "1h", "15min"]
+        pairs = eng.scan_pairs()
+        self.assertIn(("USA100", "4h"), pairs)
+        self.assertIn(("XAGUSD", "1h"), pairs)
+        self.assertNotIn(("USA100", "15min"), pairs)
+        self.assertTrue(eng.is_watch("MA_Cross_H4", "XAUUSD"))
+        self.assertFalse(eng.is_active("MA_Cross_H1", "XAUUSD"))
+        self.assertFalse(eng.is_watch("EMA_Trend_H1", "XAUUSD"))     # proven on gold
+
     def test_news_currencies_for_indices(self):
         import news
         self.assertEqual(news.currencies("GER40"), ["EUR"])

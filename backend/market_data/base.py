@@ -16,6 +16,15 @@ SYMBOLS: Dict[str, Dict] = {
     # Watch-only (unproven) symbols, MT5 data only: reports/symbol_scan_all.md
     "GER40": {"digits": 2},
     "HK50": {"digits": 2},
+    "XAGUSD": {"twelvedata": "XAG/USD", "digits": 3},
+    "AUDJPY": {"twelvedata": "AUD/JPY", "digits": 3},
+    "USA100": {"digits": 2},
+    "USA30": {"digits": 2},
+    "USA500": {"digits": 2},
+    "USOIL": {"digits": 2},                    # HFM futures-based oil CFD
+    "UKOIL": {"digits": 2},                    # HFM futures-based Brent CFD
+    "JP225": {"mt5": "JP225.F", "digits": 2},  # HFM only lists the futures version
+    "FRA40": {"mt5": "FRA40.F", "digits": 2},  # futures version: the one that was backtested
 }
 
 # Canonical interval -> provider-specific interval + length in seconds

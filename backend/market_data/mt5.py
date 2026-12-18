@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List
 
-from .base import Candle, MarketDataProvider, ProviderError, INTERVALS
+from .base import Candle, MarketDataProvider, ProviderError, INTERVALS, SYMBOLS
 
 log = logging.getLogger("mt5")
 RETRY_AFTER_LOGIN_FAIL = 300           # seconds; repeated wrong passwords can get an account blocked
@@ -114,7 +114,7 @@ class MT5Provider(MarketDataProvider):
             raise ProviderError(f"Unsupported interval {interval}")
         with self._lock:
             mt5 = self._connect()
-            sym = symbol + self.suffix
+            sym = SYMBOLS.get(symbol, {}).get("mt5", symbol) + self.suffix
             info = mt5.symbol_info(sym)
             if info is None:
                 raise ProviderError(f"{sym} is not offered by this MT5 broker (check MT5_SYMBOL_SUFFIX)")

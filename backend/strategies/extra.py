@@ -18,6 +18,9 @@ exact mirror. Below H4 the live engine also needs the H4 trend to agree (HTF_FIL
                    the range.
   RSI2_Dip         Connors-style dip in a trend: price above EMA200 and RSI(2) closes below 10
                    (the candle before was not). Stop SL_ATR_MULT x ATR14.
+  MA_Cross         (added 2026-12-18) EMA9 crosses above EMA21 on the closed candle, with the close
+                   above EMA200. Stop SL_ATR_MULT x ATR14. Failed the held-out bar everywhere
+                   (reports/ma_cross_scan.md); only in the watch-only (UNPROVEN) tier.
   BB_Squeeze       Bollinger squeeze breakout: Bollinger(20, 2) width made its lowest value of
                    the last 120 candles within the last 5 candles, then a fresh close above
                    the upper band, above EMA200. Stop SL_ATR_MULT x ATR14.
@@ -29,7 +32,7 @@ import math
 from datetime import timedelta
 from typing import Dict, List, Optional, Tuple
 
-from indicators import rsi
+from indicators import ema, rsi
 from market_data.base import Candle
 from strategies import ema_trend, smc
 from strategies.ema_trend import Evaluation, TF_NAMES
@@ -44,7 +47,7 @@ SESSION_TRADE = (7, 12)         # UTC hours [start, end) in which a break counts
 RSI2_LOW = 10.0
 BB_N, BB_K, SQUEEZE_LOOKBACK, SQUEEZE_RECENT = 20, 2.0, 120, 5
 
-SETUPS = ("Donchian_Break", "SR_Retest", "Session_Break", "RSI2_Dip", "BB_Squeeze")
+SETUPS = ("Donchian_Break", "SR_Retest", "Session_Break", "RSI2_Dip", "BB_Squeeze", "MA_Cross")
 SESSION_INTERVALS = {"5min", "15min", "30min", "1h"}
 
 
@@ -83,7 +86,7 @@ def compute(candles: List[Candle], ind: Dict[str, list]) -> Dict[str, list]:
     """Extra indicators on top of ema_trend.compute()."""
     closes = [c.close for c in candles]
     up, lo, width = _bollinger(closes)
-    return dict(ind, rsi2=rsi(closes, 2), bb_up=up, bb_lo=lo, bb_width=width)
+    return dict(ind, rsi2=rsi(closes, 2), bb_up=up, bb_lo=lo, bb_width=width, ema9=ema(closes, 9), ema21=ema(closes, 21))
 
 
 def _make(candles, i, side, dist, setup, interval, digits, ind, reason) -> Evaluation:
@@ -104,6 +107,18 @@ def _ready(ind, i) -> bool:
 
 
 # ------------------------------------------------------------------ setups
+def _ma_cross(cs, ind, i) -> Optional[str]:
+    f, s = ind.get("ema9"), ind.get("ema21")
+    if not f or i < 1 or None in (f[i], s[i], f[i - 1], s[i - 1]):
+        return None
+    c, t = cs[i].close, ind["ema200"][i]
+    if f[i - 1] <= s[i - 1] and f[i] > s[i] and c > t:
+        return "BUY"
+    if f[i - 1] >= s[i - 1] and f[i] < s[i] and c < t:
+        return "SELL"
+    return None
+
+
 def _donchian(cs, ind, i) -> Optional[str]:
     if i < DONCHIAN_N + 1:
         return None
@@ -254,4 +269,10 @@ def scan(candles: List[Candle], ind: Dict[str, list], digits: int, interval: str
                                  f"Bollinger bands at their tightest in {SQUEEZE_LOOKBACK} candles, close "
                                  f"{'above the upper' if side == 'BUY' else 'below the lower'} band"),
                         strategy_name("BB_Squeeze", interval)))
+        side = _ma_cross(candles, ind, i)
+        if side:
+            out.append((i, _make(candles, i, side, k_atr * a, "ma_cross", interval, digits, ind,
+                                 f"EMA9 crossed {'above' if side == 'BUY' else 'below'} EMA21, price "
+                                 f"{'above' if side == 'BUY' else 'below'} EMA200"),
+                        strategy_name("MA_Cross", interval)))
     return out

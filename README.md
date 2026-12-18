@@ -157,7 +157,7 @@ Built so you can get trade ideas without staring at charts all day.
 ## 📂 Project Structure
 
 ```
-SignalForge/                   # local folder: lazy-trader-hub
+SignalForge/                   # local folder: signalforge
 ├── backend/
 │   ├── main.py                # FastAPI app, endpoints, auto-scan loop
 │   ├── config.py              # Settings from .env

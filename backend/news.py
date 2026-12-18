@@ -38,7 +38,8 @@ def mode() -> str:
     return m if m in ("hold", "flag") else "off"
 
 
-INDEX_CURRENCIES = {"GER40": ["EUR"], "HK50": ["HKD", "CNY"]}   # stock indices -> the news that moves them
+INDEX_CURRENCIES = {"GER40": ["EUR"], "FRA40": ["EUR"], "HK50": ["HKD", "CNY"], "JP225": ["JPY"],
+                    "USA100": ["USD"], "USA30": ["USD"], "USA500": ["USD"], "USOIL": ["USD"], "UKOIL": ["USD"]}   # stock indices -> the news that moves them
 
 
 def currencies(symbol: str) -> List[str]:

@@ -108,6 +108,20 @@ class MT5Provider(MarketDataProvider):
         self._retry_at = time.time() + RETRY_AFTER_LOGIN_FAIL
         raise ProviderError(msg)
 
+    # ------------------------------------------------------------------ sizing
+    def sizing_info(self, symbol: str) -> dict:
+        """Read-only: account balance/currency and the symbol's tick value and volume limits, for lot sizing."""
+        with self._lock:
+            mt5 = self._connect()
+            sym = SYMBOLS.get(symbol, {}).get("mt5", symbol) + self.suffix
+            info, acc = mt5.symbol_info(sym), mt5.account_info()
+            if info is None or acc is None:
+                raise ProviderError(f"No MT5 symbol/account info for {sym}")
+            return {"balance": float(acc.balance), "currency": acc.currency,
+                    "tick_value": float(info.trade_tick_value), "tick_size": float(info.trade_tick_size),
+                    "vol_min": float(info.volume_min), "vol_step": float(info.volume_step),
+                    "vol_max": float(info.volume_max)}
+
     # ------------------------------------------------------------------ data
     def get_candles(self, symbol: str, interval: str, count: int) -> List[Candle]:
         if interval not in INTERVALS:

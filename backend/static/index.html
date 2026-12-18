@@ -182,6 +182,7 @@
         Trade now <span class="section-sub">open signals to enter by hand in MetaTrader</span>
       </h2>
     </div>
+    <label class="text-3" style="display:flex;gap:.4rem;align-items:center;margin:.25rem 0 .5rem"><input type="checkbox" id="showUnproven"> Show watch-only (UNPROVEN) signals</label>
     <div class="trade-grid" id="tradeNow"></div>
   </section>
 
@@ -447,6 +448,12 @@ function levelRow(label, v, entry, cls = '') {
     <button class="copy" data-v="${v}" data-l="${label}" title="Copy ${label}">copy</button>`;
 }
 
+const lotText = (s) => s.sizing
+  ? `<b>Lot ${s.sizing.lot}</b> (risks ${s.sizing.risk_money} ${esc(s.sizing.currency || '')}, ${s.sizing.risk_pct}%)${s.sizing.over_risk ? ' <span class="text-yellow" title="Even the broker minimum lot risks more than your RISK_PERCENT">⚠ min lot</span>' : ''}`
+  : `Lot ${s.lot_size}`;
+const tpLadder = (s) => (s.tp_levels && s.tp_levels.length)
+  ? s.tp_levels.map(t => `${t.name} ${t.price} (${t.r}R${Math.abs(t.price - s.tp_price) < 1e-9 ? ', tracked' : ''})`).join(' · ') : '';
+
 const watchBadge = (s) => s.watch_only
   ? '<span class="badge badge-yellow" title="Watch-only: this setup did NOT pass the held-out backtest on this symbol (reports/symbol_scan_all.md). Tracked separately to see if it holds up.">UNPROVEN</span>' : '';
 
@@ -469,7 +476,8 @@ function tradeCard(s) {
     <div class="levels">
       ${levelRow('Entry', s.entry_price, s.entry_price)}
       ${levelRow('SL', s.sl_price, s.entry_price, 'text-red')}
-      ${s.tp1_price != null ? levelRow('TP1', s.tp1_price, s.entry_price, 'text-green') + levelRow('TP2', s.tp_price, s.entry_price, 'text-green')
+      ${(s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => levelRow(t.name, t.price, s.entry_price, 'text-green')).join('')
+        : s.tp1_price != null ? levelRow('TP1', s.tp1_price, s.entry_price, 'text-green') + levelRow('TP2', s.tp_price, s.entry_price, 'text-green')
         : levelRow('TP', s.tp_price, s.entry_price, 'text-green')}
     </div>
     ${plan}
@@ -478,13 +486,15 @@ function tradeCard(s) {
     ${s.why_caution && s.why_caution !== s.news_note ? `<div class="note warn">⚠ ${esc(s.why_caution)}</div>` : ''}
     ${factors.length ? `<details class="more"><summary>Why the insight says ${esc(s.verdict)}</summary><ul>${factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul></details>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
-      <span class="meta">Lot ${s.lot_size} · check the spread first</span>
+      <span class="meta">${lotText(s)} · check the spread first</span>
       ${held ? '' : `<button class="btn btn-ghost btn-sm" onclick="closeSignal(${s.id})">Mark closed</button>`}
     </div>
   </div>`;
 }
 
 function renderTradeNow(rows) {
+  const showU = $('showUnproven').checked;
+  rows = rows.filter(s => showU || !s.watch_only);
   const open = rows.filter(s => s.status === 'PENDING');
   const held = rows.filter(s => s.status === 'HELD' && Date.now() - toDate(s.timestamp) < 24 * 3600e3);
   $('statOpen').textContent = open.length;
@@ -506,7 +516,8 @@ function detailRow(s) {
     <div><h4>ML score (advisory)</h4>${s.ml_p != null ? mlBadge(s) + `<div class="text-3">Estimated win chance; typical signal ${Math.round((s.ml_base || 0) * 100)}%. Unproven, never blocks.</div>` : '<span class="text-3">None</span>'}</div>
     <div><h4>News</h4>${s.news_note ? esc(s.news_note) : '<span class="text-3">–</span>'}</div>
     <div><h4>Plan and result</h4>${s.tp1_price != null ? `TP1 ${s.tp1_price}: close half, stop to entry; TP2 ${s.tp_price}: the rest.<br>` : `TP ${s.tp_price}, SL ${s.sl_price}.<br>`}${esc(result)}
-      <div class="text-3">${esc(s.strategy_name)} · lot ${s.lot_size}</div></div>
+      ${tpLadder(s) ? `<div>${esc(tpLadder(s))}</div>` : ''}
+      <div class="text-3">${esc(s.strategy_name)} · ${lotText(s)}</div></div>
   </div></td></tr>`;
 }
 
@@ -515,7 +526,7 @@ function renderSignals(rows) {
       <td><span class="caret">▶</span></td>
       <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)} <span class="tf">${esc(tfOf(s))}</span> ${watchBadge(s)}</td><td>${sideBadge(s.side)}</td>
       <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td>
-      <td class="num text-green">${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}</td>
+      <td class="num text-green">${(s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => `${t.name} ${t.price}`).join('<br>') : `${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}`}</td>
       <td class="hide-sm">${esc(setupName(s.strategy_name))}</td><td class="hide-sm">${verdictBadge(s)}</td>
       <td>${statusBadge(s)}</td>
     </tr>${openRows.has(s.id) ? detailRow(s) : ''}`).join('')
@@ -669,6 +680,8 @@ $('bfBtn').onclick = async () => {
 };
 
 $('tradeNow').innerHTML = '<div class="glass tcard"><div class="skeleton" style="height:140px"></div></div>';
+$('showUnproven').checked = localStorage.getItem('sf_show_unproven') !== '0';
+$('showUnproven').onchange = () => { localStorage.setItem('sf_show_unproven', $('showUnproven').checked ? '1' : '0'); renderTradeNow(signalRows); };
 loadStatus(); loadSignals(); loadStats();
 setInterval(() => { loadStatus(); loadSignals(); loadStats(); }, 60000);
 </script>

@@ -20,6 +20,7 @@ from models import Signal, Strategy
 from strategies import ema_trend, extra, smc
 from positioning import positioning
 import exits
+import sizing
 import explain
 import insight
 import ml_score
@@ -77,6 +78,10 @@ class SignalEngine:
         # Watch-only tier (UNPROVEN): NAME:SYMBOL pairs, see config.watch_strategies.
         self.watch = {s.strip() for s in settings.watch_strategies.split(",") if ":" in s}
         self.watch_symbols = []
+        if settings.watch_all:
+            for sym in SYMBOLS:
+                if sym not in self.symbols and sym not in self.watch_symbols:
+                    self.watch_symbols.append(sym)
         for entry in sorted(self.watch):
             sym = entry.split(":", 1)[1].strip().upper()
             if sym not in SYMBOLS:
@@ -131,6 +136,10 @@ class SignalEngine:
 
         errors = []
         for p in self._providers():
+            if p.name != "mt5" and symbol not in self.symbols and settings.watch_all \
+                    and not any(e.endswith(f":{symbol}") for e in self.watch):
+                errors.append(f"{p.name}: scan-everything symbols use MT5 only (saves free API credits)")
+                continue
             if p.name == "twelvedata" and interval_seconds(interval) < 900:
                 # M5 would need ~576 calls/day for two symbols: more than the free plan's 800 with everything else.
                 errors.append("twelvedata: M5 is not fetched from Twelve Data (free plan too small); use DATA_PROVIDER=mt5")
@@ -148,11 +157,18 @@ class SignalEngine:
         raise ProviderError(" | ".join(errors) or "No data provider configured")
 
     def is_watch(self, name: str, symbol: Optional[str]) -> bool:
-        """True for a watch-only (UNPROVEN) setup on that symbol."""
-        return symbol is not None and f"{name}:{symbol}" in self.watch and not self._proven(name, symbol)
+        """True for a watch-only (UNPROVEN) setup on that symbol: in WATCH_STRATEGIES, or anything with WATCH_ALL."""
+        if symbol is None or self._proven(name, symbol):
+            return False
+        return f"{name}:{symbol}" in self.watch or settings.watch_all
+
+    def _listed_watch(self, name: str, symbol: str) -> bool:
+        return f"{name}:{symbol}" in self.watch
 
     def _watch_intervals(self, symbol: str) -> List[str]:
-        """Timeframes a watch-only symbol is scanned on: only those of its watch entries."""
+        """Timeframes a watch-only symbol is scanned on: only those of its watch entries (all with WATCH_ALL)."""
+        if settings.watch_all:
+            return list(self.intervals)
         out = []
         for interval in self.intervals:
             names = [ema_trend.strategy_name(s, interval) for s in ema_trend.SETUP_NAMES]
@@ -171,7 +187,7 @@ class SignalEngine:
         """ACTIVE_STRATEGIES entries are a setup name (every symbol) or NAME:SYMBOL (that symbol only).
         Watch-only symbols take only their own WATCH_STRATEGIES entries."""
         if symbol is not None and symbol in self.watch_symbols:
-            return f"{name}:{symbol}" in self.watch
+            return settings.watch_all or f"{name}:{symbol}" in self.watch
         return self._proven(name, symbol) or self.is_watch(name, symbol)
 
     def _proven(self, name: str, symbol: Optional[str] = None) -> bool:
@@ -272,12 +288,14 @@ class SignalEngine:
             return
         for a in new_signals:
             watch = a.pop("watch_only", False)
-            if watch and not settings.watch_telegram:
+            listed = a.pop("listed_watch", False)
+            if watch and not (settings.watch_telegram if listed else settings.watch_all_telegram):
                 continue
             notifier.send(("⚠ UNPROVEN (watch-only, did not pass the backtest)\n" if watch else "")
                           + notifier.signal_message(**a))
         for t in tracked:
-            if t.get("watch_only") and not settings.watch_telegram:
+            if t.get("watch_only") and not (settings.watch_telegram if t.get("listed_watch", True)
+                                            else settings.watch_all_telegram):
                 continue
             if t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
                 notifier.send(notifier.tp1_message(t["symbol"], t["timeframe"], t["strategy"], t["side"],
@@ -315,7 +333,8 @@ class SignalEngine:
             base = {"id": sig.id, "symbol": sig.symbol, "interval": interval,
                     "timeframe": ema_trend.TF_NAMES.get(interval, interval),
                     "strategy": sig.strategy_name, "side": sig.side, "entry": sig.entry_price,
-                    "watch_only": bool(payload.get("watch_only"))}
+                    "watch_only": bool(payload.get("watch_only")),
+                    "listed_watch": bool(payload.get("listed_watch", True))}
             if out["tp1_index"] is not None and not payload.get("tp1_hit"):
                 payload["tp1_hit"] = (after[out["tp1_index"]].time + step).isoformat()
                 sig.raw_payload = json.dumps(payload)
@@ -570,6 +589,9 @@ class SignalEngine:
 
         timeframe = ema_trend.TF_NAMES.get(interval, interval)
         watch = self.is_watch(name, symbol)
+        digits = SYMBOLS[symbol]["digits"]
+        tps = sizing.tp_ladder(ev.side, ev.entry, ev.sl, digits, sizing.parse_levels(settings.tp_r_levels))
+        size = self._size(symbol, abs(ev.entry - ev.sl))
         news_ctx = news.calendar.check(symbol, bar_close)
         held = news_ctx["hold"]
         sig_in = {
@@ -587,7 +609,7 @@ class SignalEngine:
             sl_price=ev.sl,
             tp_price=ev.tp,
             entry_type="market",
-            lot_size=settings.default_lot_size,
+            lot_size=size["lot"] if size else settings.default_lot_size,
             status="HELD" if held else "PENDING",
             timestamp=bar_close,
             raw_payload=json.dumps(dict({
@@ -599,7 +621,8 @@ class SignalEngine:
                 "reason": ev.reason,
                 "news": {k: news_ctx[k] for k in ("status", "note", "blocking", "upcoming")},
                 "why": why["why"], "why_caution": why["caution"], "why_source": why["source"],
-                **({"watch_only": True} if watch else {}),
+                **({"watch_only": True, "listed_watch": self._listed_watch(name, symbol)} if watch else {}),
+                "tps": tps, **({"sizing": size} if size else {}),
             }, **scale)),
         )
         db.add(sig)
@@ -612,7 +635,8 @@ class SignalEngine:
             "side": ev.side, "entry": ev.entry, "sl": ev.sl, "tp": ev.tp, "bar_close": bar_close, "reason": ev.reason,
             "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
             "why": why["why"], "caution": why["caution"], "why_source": why["source"],
-            "news_note": news_ctx["note"], "held": held, "watch_only": watch,
+            "news_note": news_ctx["note"], "held": held, "watch_only": watch, "tps": tps, "size": size,
+            "listed_watch": watch and self._listed_watch(name, symbol),
         }
         self._new_alerts.append(alert)
         self._pending.append((alert, sig.id, sig_in, news_ctx, interval))
@@ -622,6 +646,23 @@ class SignalEngine:
         if held:
             out["held"] = True
         return out
+
+    def _size(self, symbol: str, dist: float) -> Optional[dict]:
+        """Suggested lot for RISK_PERCENT of the balance (sizing.py). Needs MT5 for tick value. Never raises."""
+        try:
+            prov = next((p for p in self._providers() if hasattr(p, "sizing_info")), None)
+            if prov is None:
+                return None
+            info = prov.sizing_info(symbol)
+            balance = settings.account_balance or info["balance"]
+            out = sizing.lot_size(balance, settings.risk_percent, dist, info["tick_value"], info["tick_size"],
+                                  info["vol_min"], info["vol_step"], info["vol_max"])
+            if out:
+                out.update(currency=info["currency"], balance=round(balance, 2))
+            return out
+        except Exception as e:                     # sizing is a nice-to-have; a signal never fails because of it
+            log.warning("Lot sizing failed for %s: %s", symbol, e)
+            return None
 
     # -------------------------------------------------------------- backfill
     def backfill(self, days: Optional[int] = None) -> dict:

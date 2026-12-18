@@ -50,6 +50,16 @@ class Signal(Base):
         return self._payload().get("tp1")
 
     @property
+    def tp_levels(self):
+        """TP1/TP2/TP3 ladder (display only), [{name, r, price}]."""
+        return self._payload().get("tps")
+
+    @property
+    def sizing(self):
+        """Suggested lot: {lot, risk_money, risk_pct, currency, balance, over_risk}."""
+        return self._payload().get("sizing")
+
+    @property
     def watch_only(self):
         """Watch-only tier: the setup did NOT pass the held-out backtest on this symbol (UNPROVEN)."""
         return bool(self._payload().get("watch_only"))

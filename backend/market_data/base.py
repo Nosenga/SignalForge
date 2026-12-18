@@ -25,6 +25,40 @@ SYMBOLS: Dict[str, Dict] = {
     "UKOIL": {"digits": 2},                    # HFM futures-based Brent CFD
     "JP225": {"mt5": "JP225.F", "digits": 2},  # HFM only lists the futures version
     "FRA40": {"mt5": "FRA40.F", "digits": 2},  # futures version: the one that was backtested
+    # Scan-everything tier (WATCH_ALL): every other HFM symbol with history (research_data/mt5_scan/specs.json)
+    "GBPUSD": {"digits": 5},
+    "GBPJPY": {"digits": 3},
+    "AUDUSD": {"digits": 5},
+    "NZDUSD": {"digits": 5},
+    "USDCAD": {"digits": 5},
+    "USDCHF": {"digits": 5},
+    "EURJPY": {"digits": 3},
+    "EURGBP": {"digits": 5},
+    "CADJPY": {"digits": 3},
+    "USDCNH": {"digits": 5},
+    "EURAUD": {"digits": 5},
+    "GBPAUD": {"digits": 5},
+    "AUDNZD": {"digits": 5},
+    "EURCAD": {"digits": 5},
+    "GBPCAD": {"digits": 5},
+    "AUDCAD": {"digits": 5},
+    "EURCHF": {"digits": 5},
+    "GBPCHF": {"digits": 5},
+    "CHFJPY": {"digits": 3},
+    "NZDJPY": {"digits": 3},
+    "EURNZD": {"digits": 5},
+    "GBPNZD": {"digits": 5},
+    "NZDCAD": {"digits": 5},
+    "AUDCHF": {"digits": 5},
+    "CADCHF": {"digits": 5},
+    "NZDCHF": {"digits": 5},
+    "UK100": {"mt5": "UK100.F", "digits": 2},
+    "AUS200": {"digits": 2},
+    "ETHUSD": {"mt5": "#ETHUSD", "digits": 3},
+    "LTCUSD": {"mt5": "#LTCUSD", "digits": 5},
+    "XRPUSD": {"mt5": "#XRPUSD", "digits": 5},
+    "SOLUSD": {"mt5": "#SOLUSD", "digits": 3},
+    "BTCUSD": {"mt5": "#BTCUSD", "digits": 3},
 }
 
 # Canonical interval -> provider-specific interval + length in seconds
@@ -34,6 +68,7 @@ INTERVALS: Dict[str, Dict] = {
     "30min": {"twelvedata": "30min", "oanda": "M30", "mt5": "TIMEFRAME_M30", "seconds": 1800},
     "1h":    {"twelvedata": "1h",    "oanda": "H1",  "mt5": "TIMEFRAME_H1",  "seconds": 3600},
     "4h":    {"twelvedata": "4h",    "oanda": "H4",  "mt5": "TIMEFRAME_H4",  "seconds": 14400},
+    "1d":    {"twelvedata": "1day",  "oanda": "D",   "mt5": "TIMEFRAME_D1",  "seconds": 86400},
 }
 
 

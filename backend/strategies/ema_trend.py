@@ -28,7 +28,7 @@ MIN_BARS = TREND + 50          # minimum history to evaluate at all
 FETCH_BARS = 2000              # 1 API credit regardless of size; long history = accurate EMA200 + backfill
 
 SETUP_NAMES = {"cross": "EMA_Trend", "pullback": "EMA_Pullback"}
-TF_NAMES = {"5min": "M5", "15min": "M15", "30min": "M30", "1h": "H1", "4h": "H4"}
+TF_NAMES = {"5min": "M5", "15min": "M15", "30min": "M30", "1h": "H1", "4h": "H4", "1d": "D1"}
 
 
 def strategy_name(setup: str, interval: str) -> str:

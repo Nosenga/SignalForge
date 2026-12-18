@@ -93,7 +93,7 @@ def _pct(fraction) -> str:
 def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "",
                    tp1=None, fraction: float = 0.5, why: str = "", caution: str = "", why_source: str = "",
                    news_note: str = "", held: bool = False, verdict: str = "", verdict_factors=None,
-                   ml: str = "") -> str:
+                   ml: str = "", tps=None, size=None) -> str:
     icon = "⏸" if held else ("🟢" if side == "BUY" else "🔴")
     risk = abs(entry - sl)
     rr = abs(tp - entry) / risk if risk else 0
@@ -105,7 +105,14 @@ def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: 
         f"<code>Entry {entry}</code>",
         f"<code>SL    {sl}</code>",
     ]
-    if tp1 is not None:
+    if tps:
+        for t in tps:
+            tag = " (tracked target)" if abs(t["price"] - tp) < 1e-9 else ""
+            lines.append(f"<code>{t['name']:<5} {t['price']}</code>  {t['r']:g}R{tag}")
+        if tp1 is not None:
+            lines.append(f"Plan: close {_pct(fraction)} at TP1, move SL to entry, let the rest run")
+        lines.append(f"{escape(strategy)}")
+    elif tp1 is not None:
         r1 = abs(tp1 - entry) / risk if risk else 0
         lines += [
             f"<code>TP1   {tp1}</code>  close {_pct(fraction)} ({r1:.1f}R), then move SL to entry",
@@ -114,6 +121,10 @@ def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: 
         ]
     else:
         lines += [f"<code>TP    {tp}</code>", f"RR 1:{rr:.1f} · {escape(strategy)}"]
+    if size:
+        warn = " ⚠ even the minimum lot risks more than your %" if size.get("over_risk") else ""
+        lines.append(f"📦 <b>Lot {size['lot']}</b> · risks {size['risk_money']} {escape(size.get('currency', ''))} "
+                     f"({size['risk_pct']}% of {size.get('balance')}){warn}")
     lines += [f"Candle closed {_local(bar_close)}"]
     if why:
         label = "Why" if why_source in ("", "rules") else "Why (AI note, explains only)"

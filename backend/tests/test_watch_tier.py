@@ -139,7 +139,52 @@ class WatchTierTests(unittest.TestCase):
         self.assertNotIn(("USA100", "15min"), pairs)
         self.assertTrue(eng.is_watch("MA_Cross_H4", "XAUUSD"))
         self.assertFalse(eng.is_active("MA_Cross_H1", "XAUUSD"))
-        self.assertFalse(eng.is_watch("EMA_Trend_H1", "XAUUSD"))     # proven on gold
+        self.assertTrue(eng.is_watch("EMA_Trend_H1", "XAUUSD"))      # demoted 2026-12-18 (failed walk-forward)
+        self.assertFalse(eng.is_watch("Donchian_Break_M15", "XAUUSD"))  # the one proven setup
+        self.assertFalse(eng.is_active("EMA_Trend_H1", "EURUSD"))
+
+    def test_watch_all_scans_everything_on_every_timeframe(self):
+        with mock.patch.object(settings, "watch_all", True), \
+                mock.patch.object(settings, "watch_strategies", "Donchian_Break_M15:GER40"), \
+                mock.patch.object(settings, "active_strategies", "EMA_Trend_H1,Donchian_Break_M15:XAUUSD"):
+            eng = self.mod.SignalEngine()
+            eng.symbols, eng.intervals = ["XAUUSD", "USDJPY"], ["1d", "4h", "1h", "15min", "5min"]
+            pairs = eng.scan_pairs()
+            self.assertIn(("SOLUSD", "1d"), pairs)
+            self.assertIn(("USA100", "5min"), pairs)
+            self.assertIn(("XAUUSD", "1d"), pairs)
+            self.assertTrue(eng.is_watch("MA_Cross_D1", "USA100"))
+            self.assertTrue(eng.is_watch("EMA_Pullback_M5", "XAUUSD"))
+            self.assertFalse(eng.is_watch("Donchian_Break_M15", "XAUUSD"))      # proven
+            self.assertFalse(eng._listed_watch("MA_Cross_D1", "USA100"))
+            self.assertTrue(eng._listed_watch("Donchian_Break_M15", "GER40"))
+            ev = self._ev(20000.0)
+            eng._new_alerts, eng._pending = [], []
+            eng._store(self.db, "USA100", "1d", ev, "MA_Cross_D1", "mt5", timedelta(days=1))
+            eng._store(self.db, "GER40", "15min", ev, "Donchian_Break_M15", "mt5", timedelta(minutes=15))
+            with mock.patch.object(settings, "watch_telegram", True), \
+                    mock.patch.object(self.mod.notifier, "enabled", return_value=True), \
+                    mock.patch.object(self.mod.notifier, "send") as send:
+                eng._send_alerts(eng._new_alerts, [])
+            self.assertEqual(send.call_count, 1)                                  # GER40 (listed) only
+            self.assertIn("GER40", send.call_args[0][0])
+
+    def test_scan_everything_never_uses_twelvedata(self):
+        with mock.patch.object(settings, "watch_all", True):
+            eng = self.mod.SignalEngine()
+        eng.symbols = ["XAUUSD"]
+        td = mock.Mock(); td.name = "twelvedata"
+        eng.primary, eng.fallback = td, None
+        with mock.patch.object(settings, "watch_all", True):
+            with self.assertRaises(self.mod.ProviderError):
+                eng._get_candles("SOLUSD", "1h", datetime.now(timezone.utc))
+        td.get_candles.assert_not_called()
+
+    def test_d1_interval_known(self):
+        from market_data.base import INTERVALS
+        from strategies import ema_trend
+        self.assertEqual(INTERVALS["1d"]["seconds"], 86400)
+        self.assertEqual(ema_trend.strategy_name("cross", "1d"), "EMA_Trend_D1")
 
     def test_news_currencies_for_indices(self):
         import news

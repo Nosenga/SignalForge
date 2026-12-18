@@ -103,6 +103,22 @@
   .detail-grid h4 { margin:0 0 .25rem; font-size:.72rem; color:var(--text-3); text-transform:uppercase; letter-spacing:.05em; }
   .detail-grid ul { margin:0; padding-left:1rem; }
 
+  /* page menu */
+  .pagenav { position:relative; z-index:20; background:rgba(11,11,12,.82); backdrop-filter:blur(10px); border-bottom:1px solid rgba(31,31,46,.8); }
+  .pagenav-inner { max-width:80rem; margin:0 auto; padding:0 1.5rem; display:flex; gap:.25rem; overflow-x:auto; }
+  .pagenav a { color:var(--text-3); text-decoration:none; padding:.7rem .9rem; font-weight:600; font-size:.875rem; white-space:nowrap;
+               border-bottom:2px solid transparent; display:flex; align-items:center; gap:.4rem; }
+  .pagenav a:hover { color:var(--text); }
+  .pagenav a.active { color:var(--text); border-bottom-color:var(--blue); }
+  .pagenav .count { background:rgba(59,130,246,.18); color:var(--text); border-radius:999px; padding:0 .45rem; font-size:.72rem; }
+  .pagenav .count:empty { display:none; }
+  .page { display:none; } .page.active { display:block; }
+  .page-intro { color:var(--text-3); font-size:.85rem; margin:-.25rem 0 1rem; }
+  details.watch-box { margin-top:1.25rem; }
+  details.watch-box > summary { cursor:pointer; color:var(--text-2); font-weight:600; font-size:.9rem; padding:.5rem 0; }
+  details.watch-box > summary .text-3 { font-weight:400; }
+  .mkt-tools { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+
   /* tabs */
   .tabs { display:flex; gap:.25rem; flex-wrap:wrap; border-bottom:1px solid rgba(31,31,46,.8); margin-bottom:1rem; }
   .tab { background:none; border:none; color:var(--text-3); padding:.6rem .9rem; font-weight:600; font-size:.85rem; cursor:pointer;
@@ -147,23 +163,16 @@
     </div>
   </div>
 </nav>
+<nav class="pagenav" aria-label="Pages"><div class="pagenav-inner">
+  <a href="#trade" data-page="trade">Trade now <span class="count" id="navOpen"></span></a>
+  <a href="#market" data-page="market">Market</a>
+  <a href="#signals" data-page="signals">All signals</a>
+  <a href="#results" data-page="results">Results</a>
+  <a href="#status" data-page="status">Status &amp; settings</a>
+</div></nav>
 
 <main class="container">
-  <div class="header-row">
-    <div>
-      <h1 class="page-title">Signal <span class="gradient-text">Dashboard</span></h1>
-      <div class="subtitle" id="engineMeta">Loading…</div>
-      <div class="chips" id="chips"></div>
-      <div class="news-list" id="newsList"></div>
-    </div>
-  </div>
-
-  <div class="risk-box">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-    <span id="disclaimer">Signals are generated automatically from technical indicators and are NOT guaranteed.
-    Check each trade yourself, use a demo account first, and only risk money you can afford to lose.</span>
-  </div>
-
+  <div class="page" data-page="trade">
   <!-- Stat tiles -->
   <div class="bento-grid">
     <div class="glass glass-hover bento"><span class="stat-label">Open signals</span><span class="stat-value" id="statOpen">–</span></div>
@@ -171,9 +180,7 @@
     <div class="glass glass-hover bento"><span class="stat-label">API calls today</span><span class="stat-value" id="statCalls">–</span></div>
     <div class="glass glass-hover bento"><span class="stat-label">Next scan</span><span class="stat-value" id="statNext">–</span></div>
   </div>
-
   <div id="marketBanner"></div>
-
   <!-- Trade now -->
   <section class="section">
     <div class="section-head">
@@ -182,10 +189,21 @@
         Trade now <span class="section-sub">open signals to enter by hand in MetaTrader</span>
       </h2>
     </div>
-    <label class="text-3" style="display:flex;gap:.4rem;align-items:center;margin:.25rem 0 .5rem"><input type="checkbox" id="showUnproven"> Show watch-only (UNPROVEN) signals</label>
     <div class="trade-grid" id="tradeNow"></div>
+    <details class="watch-box" id="watchBox">
+      <summary>👀 Watch-only (UNPROVEN) signals <span class="text-3" id="watchCount"></span></summary>
+      <p class="page-intro" style="margin:.25rem 0 .75rem">These setups did not pass testing on these symbols. They are tracked separately to see if they hold up. Demo only, or just watch.</p>
+      <div class="trade-grid" id="tradeWatch"></div>
+    </details>
   </section>
+  <div class="risk-box">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span id="disclaimer">Signals are generated automatically from technical indicators and are NOT guaranteed.
+    Check each trade yourself, use a demo account first, and only risk money you can afford to lose.</span>
+  </div>
+  </div>
 
+  <div class="page" data-page="market">
   <!-- Market -->
   <section class="section glass">
     <div class="section-head">
@@ -193,15 +211,21 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         Market
       </h2>
-      <div class="controls"><button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button></div>
+      <div class="controls mkt-tools"><input class="input" id="mktFilter" placeholder="Find symbol…" style="width:9rem"><button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button></div>
     </div>
     <div class="table-wrap"><table class="table mrow-table">
-      <thead><tr><th>Symbol</th><th>H4</th><th>H1</th><th>M15</th><th>M5</th><th>Top-down</th><th class="num">Last close</th><th class="hide-sm">Waiting for</th></tr></thead>
-      <tbody id="marketRows"><tr><td colspan="8"><div class="skeleton" style="height:60px"></div></td></tr></tbody>
+      <thead><tr><th>Symbol</th><th>D1</th><th>H4</th><th>H1</th><th>M15</th><th>M5</th><th>Top-down</th><th class="num">Last close</th><th class="hide-sm">Waiting for</th></tr></thead>
+      <tbody id="marketRows"><tr><td colspan="9"><div class="skeleton" style="height:60px"></div></td></tr></tbody>
     </table></div>
     <div class="mgrid" id="cards" hidden></div>
   </section>
+    <section class="section glass">
+      <div class="section-head"><h2 class="section-title">News this week <span class="section-sub">high-impact events for the traded currencies</span></h2></div>
+      <div class="news-list" id="newsList"></div>
+    </section>
+  </div>
 
+  <div class="page" data-page="signals">
   <!-- Signals history -->
   <section class="section glass">
     <div class="section-head">
@@ -233,7 +257,9 @@
     </div>
     <p class="foot-note">Times are in your computer's time zone. Entry is the close of the signal candle; enter at market and check the spread.</p>
   </section>
+  </div>
 
+  <div class="page" data-page="results">
   <!-- Results (tabs) -->
   <section class="section glass">
     <div class="section-head">
@@ -241,11 +267,6 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
         Results
       </h2>
-      <div class="controls">
-        <span class="text-3" style="font-size:.8125rem" id="tgState">Telegram: –</span>
-        <button class="btn btn-ghost btn-sm" id="aiBtn">Test AI note</button>
-        <button class="btn btn-ghost btn-sm" id="tgBtn">Send test alert</button>
-      </div>
     </div>
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="tabStrategy" role="tab">By setup</button>
@@ -273,6 +294,32 @@
       <div id="backfill"><div class="tile hist">Shows what the strategy would have signalled on past candles, and whether each would have hit TP or SL first. Historical only, never live trades.</div></div>
     </div>
   </section>
+  </div>
+
+  <div class="page" data-page="status">
+  <div class="header-row">
+    <div>
+      <h1 class="page-title">Engine <span class="gradient-text">status</span></h1>
+      <div class="subtitle" id="engineMeta">Loading…</div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+    <section class="section glass">
+      <div class="section-head"><h2 class="section-title">Alerts</h2></div>
+      <div class="controls">
+        <span class="text-3" style="font-size:.8125rem" id="tgState">Telegram: –</span>
+        <button class="btn btn-ghost btn-sm" id="aiBtn">Test AI note</button>
+        <button class="btn btn-ghost btn-sm" id="tgBtn">Send test alert</button>
+      </div>
+    </section>
+  </div>
+
+
+
+
+
+
+
 </main>
 
 <footer class="footer">
@@ -291,7 +338,7 @@ const fmtClock = (s) => s ? new Date(s).toLocaleTimeString([], {hour:'2-digit', 
 const ago = (s) => { const m = Math.round((Date.now() - toDate(s)) / 60000);
   return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TF = {'1h':'H1','15min':'M15','30min':'M30','4h':'H4','5min':'M5'};
+const TF = {'1d':'D1','1h':'H1','15min':'M15','30min':'M30','4h':'H4','5min':'M5'};
 const tfOf = (s) => TF[s.interval] || (s.strategy_name || '').split('_').pop();
 const setupName = (n) => { const p = (n || '').split('_'); p.pop();
   return ({'EMA Pullback':'EMA pullback', 'EMA Trend':'EMA crossover', 'SMC Sweep':'Liquidity sweep'})[p.join(' ')] || p.join(' ') || n; };
@@ -394,7 +441,7 @@ function marketClosed(results) {
 function renderMarket(results) {
   lastResults = results;
   if (!results.length) {
-    $('marketRows').innerHTML = '<tr><td colspan="8" class="empty">No scan yet. Add your API key and press “Scan now”.</td></tr>';
+    $('marketRows').innerHTML = '<tr><td colspan="9" class="empty">No scan yet. Add your API key and press “Scan now”.</td></tr>';
     $('marketBanner').innerHTML = ''; $('cards').innerHTML = ''; return;
   }
   const closed = marketClosed(results);
@@ -402,12 +449,13 @@ function renderMarket(results) {
   $('marketBanner').innerHTML = closed ? `<div class="banner">🌙 <span><b>Market closed.</b> Last candle closed ${fmtTime(latest)}. New signals start again when the market reopens (Sunday night / Monday).</span></div>` : '';
   const bySym = {};
   results.forEach(r => (bySym[r.symbol] = bySym[r.symbol] || {})[r.timeframe || TF[r.interval]] = r);
-  $('marketRows').innerHTML = Object.entries(bySym).map(([sym, tfs]) => {
+  const q = ($('mktFilter').value || '').trim().toUpperCase();
+  $('marketRows').innerHTML = Object.entries(bySym).filter(([sym]) => !q || sym.includes(q)).map(([sym, tfs]) => {
     const cell = (tf) => { const r = tfs[tf]; if (!r) return '<td><span class="text-3">–</span></td>';
       if (r.error) return `<td><span class="badge badge-red" title="${esc(r.error)}">Error</span></td>`;
       return `<td>${trendBadge(r.trend, (r.reason || '') + (r.indicators ? ` · RSI ${r.indicators.rsi14}` : ''))}</td>`; };
-    const main = tfs.M5 || tfs.M15 || tfs.H1 || tfs.H4 || {};
-    const order = ['H4', 'H1', 'M15', 'M5'].filter(tf => tfs[tf] && !tfs[tf].error);
+    const main = tfs.M5 || tfs.M15 || tfs.H1 || tfs.H4 || tfs.D1 || {};
+    const order = ['D1', 'H4', 'H1', 'M15', 'M5'].filter(tf => tfs[tf] && !tfs[tf].error);
     const ts = order.map(tf => tfs[tf].trend);
     const td = !ts.length ? '<span class="text-3">–</span>'
       : ts.every(t => t === 'up') ? '<span class="badge badge-green" title="Every timeframe points up">▲ All aligned</span>'
@@ -415,7 +463,7 @@ function renderMarket(results) {
       : `<span class="badge badge-yellow" title="${esc(order.map((tf, k) => tf + ' ' + ts[k]).join(', '))}">● Mixed</span>`;
     const close = (main.indicators || {}).close;
     const waiting = [...new Set(Object.values(tfs).map(r => r.reason).filter(Boolean))][0] || '';
-    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('H4')}${cell('H1')}${cell('M15')}${cell('M5')}<td>${td}</td>
+    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('D1')}${cell('H4')}${cell('H1')}${cell('M15')}${cell('M5')}<td>${td}</td>
       <td class="num mono">${close ?? '–'}</td><td class="hide-sm text-3" style="white-space:normal;font-size:.78rem">${esc(waiting)}</td></tr>`;
   }).join('');
   $('cards').innerHTML = results.map(r => {
@@ -454,7 +502,7 @@ const lotText = (s) => s.sizing
 const tpLadder = (s) => (s.tp_levels && s.tp_levels.length)
   ? s.tp_levels.map(t => `${t.name} ${t.price} (${t.r}R${Math.abs(t.price - s.tp_price) < 1e-9 ? ', tracked' : ''})`).join(' · ') : '';
 
-const watchBadge = (s) => s.watch_only
+const watchBadge = (s) => !isProven(s)
   ? '<span class="badge badge-yellow" title="Watch-only: this setup did NOT pass the held-out backtest on this symbol (reports/symbol_scan_all.md). Tracked separately to see if it holds up.">UNPROVEN</span>' : '';
 
 const mlBadge = (s) => s.ml_p == null ? '' :
@@ -465,13 +513,13 @@ function tradeCard(s) {
   const factors = (s.verdict_factors || []).filter(f => !f.startsWith('News:'));
   const plan = s.tp1_price != null
     ? `<div class="plan">${s.tp1_hit ? '✓ TP1 reached: half banked, stop moved to entry. ' : ''}Plan: close half at <b>TP1</b>, move the stop to entry, let the rest run to <b>TP2</b>.</div>` : '';
-  return `<div class="glass tcard content-fade-in ${held ? 'held' : ''} ${s.watch_only ? 'watch' : ''}">
+  return `<div class="glass tcard content-fade-in ${held ? 'held' : ''} ${!isProven(s) ? 'watch' : ''}">
     <div class="tcard-head">
       <div><div class="tcard-title">${sideBadge(s.side)}<span class="sym">${esc(s.symbol)}</span><span class="tf">${esc(tfOf(s))}</span></div>
         <div class="meta">${esc(setupName(s.strategy_name))} · ${fmtTime(s.timestamp)} (${ago(s.timestamp)})</div></div>
       <div style="display:flex;gap:.25rem;flex-wrap:wrap;justify-content:flex-end">${watchBadge(s)}${verdictBadge(s)}${mlBadge(s)}</div>
     </div>
-    ${s.watch_only ? '<div class="watch-tag">👀 Watch-only: not proven in testing. Demo only, or just watch it.</div>' : ''}
+    ${!isProven(s) ? '<div class="watch-tag">👀 Watch-only: not proven in testing. Demo only, or just watch it.</div>' : ''}
     ${held ? '<div class="held-tag">⏸ Held back for news: do not enter</div>' : ''}
     <div class="levels">
       ${levelRow('Entry', s.entry_price, s.entry_price)}
@@ -493,12 +541,15 @@ function tradeCard(s) {
 }
 
 function renderTradeNow(rows) {
-  const showU = $('showUnproven').checked;
-  rows = rows.filter(s => showU || !s.watch_only);
-  const open = rows.filter(s => s.status === 'PENDING');
-  const held = rows.filter(s => s.status === 'HELD' && Date.now() - toDate(s.timestamp) < 24 * 3600e3);
-  $('statOpen').textContent = open.length;
-  const cards = [...open, ...held].map(tradeCard).join('');
+  const live = rows.filter(s => s.status === 'PENDING' || (s.status === 'HELD' && Date.now() - toDate(s.timestamp) < 24 * 3600e3))
+    .sort((a, b) => (a.status === 'HELD') - (b.status === 'HELD'));
+  const proven = live.filter(isProven), watch = live.filter(s => !isProven(s));
+  const openN = proven.filter(s => s.status === 'PENDING').length;
+  $('statOpen').textContent = openN;
+  $('navOpen').textContent = openN || '';
+  $('watchCount').textContent = `(${watch.filter(s => s.status === 'PENDING').length} open)`;
+  $('tradeWatch').innerHTML = watch.map(tradeCard).join('') || '<div class="glass empty" style="grid-column:1/-1">No watch-only signals open.</div>';
+  const cards = proven.map(tradeCard).join('');
   $('tradeNow').innerHTML = cards || `<div class="glass empty" style="grid-column:1/-1">No open signals right now. Setups only fire when all their rules line up, so quiet periods are normal. New ones also arrive in Telegram.</div>`;
 }
 
@@ -534,6 +585,11 @@ function renderSignals(rows) {
 }
 
 let signalRows = [];
+let activeList = null;   // ACTIVE_STRATEGIES from the engine; null until status loads
+// Proven = not flagged watch-only AND the setup is still in ACTIVE_STRATEGIES today.
+// Older signals from setups that were since demoted count as watch-only on the Trade page.
+const isProven = (s) => !s.watch_only && (!activeList || !activeList.length
+  || activeList.includes(s.strategy_name) || activeList.includes(`${s.strategy_name}:${s.symbol}`));
 $('signals').addEventListener('click', (e) => {
   const tr = e.target.closest('.sig-row'); if (!tr) return;
   const id = +tr.dataset.id;
@@ -560,6 +616,9 @@ async function closeSignal(id) {
 async function loadStatus() {
   try {
     const s = await api('/api/engine/status');
+    const prevActive = JSON.stringify(activeList);
+    activeList = s.active_strategies || [];
+    if (prevActive !== JSON.stringify(activeList)) renderTradeNow(signalRows);
     $('disclaimer').textContent = s.disclaimer;
     const td = s.usage.twelvedata || Object.values(s.usage)[0] || {};
     $('statCalls').innerHTML = td.calls_today !== undefined ? `${td.calls_today}<span class="text-3" style="font-size:1rem"> / ${td.per_day_limit}</span>` : '–';
@@ -680,8 +739,19 @@ $('bfBtn').onclick = async () => {
 };
 
 $('tradeNow').innerHTML = '<div class="glass tcard"><div class="skeleton" style="height:140px"></div></div>';
-$('showUnproven').checked = localStorage.getItem('sf_show_unproven') !== '0';
-$('showUnproven').onchange = () => { localStorage.setItem('sf_show_unproven', $('showUnproven').checked ? '1' : '0'); renderTradeNow(signalRows); };
+$('watchBox').open = localStorage.getItem('sf_watch_open') === '1';
+$('watchBox').addEventListener('toggle', () => localStorage.setItem('sf_watch_open', $('watchBox').open ? '1' : '0'));
+$('mktFilter').addEventListener('input', () => { if (lastResults) renderMarket(lastResults); });
+
+// ------------------------------------------------------------------ pages
+const PAGES = ['trade', 'market', 'signals', 'results', 'status'];
+function showPage() {
+  const name = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'trade';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
+  document.querySelectorAll('.pagenav a').forEach(a => a.classList.toggle('active', a.dataset.page === name));
+}
+window.addEventListener('hashchange', () => { showPage(); window.scrollTo(0, 0); });
+showPage();
 loadStatus(); loadSignals(); loadStats();
 setInterval(() => { loadStatus(); loadSignals(); loadStats(); }, 60000);
 </script>

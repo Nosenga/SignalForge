@@ -79,7 +79,13 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""             # from @BotFather; blank = alerts off
     telegram_chat_id: str = ""               # your chat id (GET /api/telegram/chats helps find it)
     telegram_notify_results: bool = True     # also message WIN / LOSS / EXPIRED
-    forge_hub_key: str = ""                  # shared with ForgeHub/.env; blank = the /api/hub routes are off
+    forge_hub_key: str = ""                  # shared with TradeForge's .env; ForgeHub uses it to reach TradeForge
+    # --- ForgeHub (the Telegram bot every Forge reports to; its listener runs here) ---
+    forge_hub_commands: bool = True          # answer /status /pause /resume /today in your chat
+    daily_summary_at: str = "21:00"          # send /today by itself at this local time; blank = off
+    scalpforge_url: str = "http://127.0.0.1:8765"
+    tradeforge_url: str = "http://127.0.0.1:8001"
+    cryptoforge_url: str = "http://127.0.0.1:5021"
     display_utc_offset_hours: float = 2.0    # times in alerts (South Africa = UTC+2)
     signal_expiry_bars: int = 100            # a live signal expires after this many candles of its timeframe
 

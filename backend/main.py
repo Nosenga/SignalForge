@@ -63,9 +63,24 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     task = asyncio.create_task(_auto_scan_loop()) if settings.auto_scan else None
+    hub = _start_forgehub()
     yield
     if task:
         task.cancel()
+    if hub:
+        hub.stop()
+
+
+def _start_forgehub():
+    """ForgeHub's command listener (Telegram /status, /pause, /resume, /today) runs inside SignalForge."""
+    if not (settings.forge_hub_commands and settings.telegram_bot_token and settings.telegram_chat_id):
+        return None
+    import threading
+    from forgehub.config import Settings as HubSettings
+    from forgehub.hub import Hub
+    hub = Hub(HubSettings.from_signalforge(settings))
+    threading.Thread(target=hub.run, name="forgehub", daemon=True).start()
+    return hub
 
 
 app = FastAPI(title="SignalForge (TradeForge)", lifespan=lifespan)

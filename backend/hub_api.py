@@ -1,4 +1,4 @@
-"""Routes for the Forge Hub Telegram bot (ForgeHub folder, next to this project).
+"""Status/pause/today for SignalForge, used by ForgeHub (forgehub/, the Telegram bot listener running in this app).
 
 Every route needs the X-Forge-Hub-Key header to match FORGE_HUB_KEY in .env.
 With FORGE_HUB_KEY blank, the routes are switched off (403).

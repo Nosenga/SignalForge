@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/tradeforge-theme.css">
 <link rel="stylesheet" href="/static/cryptoforge-candles.css">
-<link rel="stylesheet" href="/static/life.css?v=5">
+<link rel="stylesheet" href="/static/life.css?v=10">
 <style>
   /* SignalForge-specific layout on top of the TradeForge theme */
   .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
@@ -218,7 +218,21 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         Market
       </h2>
-      <div class="controls mkt-tools"><input class="input" id="mktFilter" placeholder="Find symbol…" style="width:9rem"><button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button></div>
+      <span class="section-sub" id="mktCount"></span>
+    </div>
+    <div class="mkt-bar">
+      <div class="mkt-tabs" id="mktTabs"></div>
+      <div class="controls mkt-tools">
+        <input class="input" id="mktFilter" placeholder="Find symbol…" style="width:9rem;min-width:0">
+        <select class="input" id="mktSort" style="min-width:0;width:auto" title="Order inside each group">
+          <option value="name">Sort: A–Z</option>
+          <option value="trend">Sort: strongest trend</option>
+          <option value="open">Sort: most open signals</option>
+        </select>
+        <label title="Only symbols where every timeframe points the same way"><input type="checkbox" id="mktAligned"> Aligned only</label>
+        <button class="btn btn-ghost btn-sm" id="mktFold" title="Fold or unfold every group">Fold all</button>
+        <button class="btn btn-ghost btn-sm" id="detailsBtn">Show indicator details</button>
+      </div>
     </div>
     <div class="table-wrap"><table class="table mrow-table">
       <thead><tr><th>Symbol</th><th>D1</th><th>H4</th><th>H1</th><th>M15</th><th>M5</th><th>Top-down</th><th class="num">Last close</th><th class="num" title="Live bid from your MT5 terminal, every few seconds">Live</th><th class="hide-sm">Waiting for</th></tr></thead>
@@ -354,7 +368,7 @@
   </div>
 </footer>
 
-<script src="/static/life.js?v=5"></script>
+<script src="/static/life.js?v=9"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const toDate = (s) => new Date(s.endsWith('Z') || /[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z');
@@ -395,9 +409,10 @@ function toast(msg, kind = 'info') {
   const icons = {success:'✓', error:'✕', info:'i', warning:'!'};
   const el = document.createElement('div');
   el.className = `toast toast-${kind}`;
-  el.innerHTML = `<span class="toast-icon">${icons[kind]}</span><span>${esc(msg)}</span>`;
+  const life = kind === 'error' ? 6000 : 3500;
+  el.innerHTML = `<span class="toast-icon">${icons[kind]}</span><span>${esc(msg)}</span><span class="t-bar" style="--life:${life}ms"></span>`;
   $('toasts').appendChild(el);
-  setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 260); }, kind === 'error' ? 6000 : 3500);
+  setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 260); }, life);
 }
 
 async function api(path, opts) {
@@ -419,7 +434,8 @@ async function copyText(text, label) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.copy');
-  if (b) { e.stopPropagation(); copyText(b.dataset.v, b.dataset.l); }
+  if (b) { e.stopPropagation(); copyText(b.dataset.v, b.dataset.l);
+    b.classList.add('copied'); b.textContent = '✓'; setTimeout(() => { b.classList.remove('copied'); b.textContent = 'copy'; }, 1400); }
 });
 
 // ------------------------------------------------------------------ status, chips, news
@@ -453,7 +469,7 @@ function renderChips(s) {
 function renderNews(n) {
   if (!n || n.mode === 'off') { $('newsList').innerHTML = ''; return; }
   if (!n.usable) { $('newsList').innerHTML = '<span class="text-yellow">News calendar unavailable: check ForexFactory before entering</span>'; return; }
-  const items = (n.upcoming || []).slice(0, 6).map(e => `<span>📰 ${fmtShort(e.time)} <b>${esc(e.currency)}</b> ${esc(e.title)}</span>`).join('');
+  const items = (n.upcoming || []).slice(0, 6).map((e, i) => `<span class="${toDate(e.time) - Date.now() < 3600e3 && toDate(e.time) > Date.now() ? 'soon' : ''}" style="--d:${i * 0.07}s" title="${toDate(e.time) - Date.now() < 3600e3 ? 'Within the next hour' : ''}">📰 ${fmtShort(e.time)} <b>${esc(e.currency)}</b> ${esc(e.title)}</span>`).join('');
   $('newsList').innerHTML = items || '<span>📰 No high-impact news for your symbols in the next 24h</span>';
 }
 
@@ -465,6 +481,34 @@ function marketClosed(results) {
 }
 
 const prevTrend = {}, prevClose = {};
+// ------------------------------------------------------------------ market organisation
+const MAJORS = ['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'USDJPY'];
+const CRYPTO = ['BTC', 'ETH', 'LTC', 'XRP', 'SOL', 'ADA', 'DOGE', 'BNB'];
+function assetClass(sym) {
+  if (/^(XAU|XAG|XPT|XPD)/.test(sym) || /PLATINUM|PALLADIUM/i.test(sym)) return 'metals';
+  if (/OIL|BRENT|WTI|NGAS|NATGAS/.test(sym)) return 'energy';
+  if (CRYPTO.some(c => sym.startsWith(c))) return 'crypto';
+  if (/\d/.test(sym)) return 'indices';
+  if (/^[A-Z]{6}$/.test(sym)) return MAJORS.includes(sym) ? 'majors' : 'crosses';
+  return 'other';
+}
+const GROUPS = [['live', 'Your live symbols'], ['majors', 'Forex majors'], ['crosses', 'Forex crosses & exotics'], ['metals', 'Metals'],
+                ['indices', 'Indices'], ['energy', 'Energy'], ['crypto', 'Crypto'], ['other', 'Other']];
+const TABS = [['all', 'All'], ['live', 'Live'], ['forex', 'Forex'], ['metals', 'Metals'], ['indices', 'Indices'], ['energy', 'Energy'], ['crypto', 'Crypto']];
+const mkt = { tab: localStorage.getItem('sf_mkt_tab') || 'all', sort: localStorage.getItem('sf_mkt_sort') || 'name',
+              aligned: localStorage.getItem('sf_mkt_aligned') === '1', folded: new Set(JSON.parse(localStorage.getItem('sf_mkt_folded') || '[]')) };
+const liveSyms = () => (lastStatus && lastStatus.symbols) || [];
+const inTab = (sym, tab) => tab === 'all' ? true : tab === 'live' ? liveSyms().includes(sym)
+  : tab === 'forex' ? ['majors', 'crosses'].includes(assetClass(sym)) : assetClass(sym) === tab;
+function alignment(tfs) {   // +n all up, -n all down, else 0; strength = how many timeframes agree
+  const ts = ['D1', 'H4', 'H1', 'M15', 'M5'].filter(tf => tfs[tf] && !tfs[tf].error).map(tf => tfs[tf].trend);
+  const up = ts.filter(t => t === 'up').length, down = ts.filter(t => t === 'down').length;
+  return { all: ts.length && (up === ts.length ? 1 : down === ts.length ? -1 : 0), score: Math.abs(up - down) + (up === ts.length || down === ts.length ? 10 : 0) };
+}
+function saveMkt() {
+  localStorage.setItem('sf_mkt_tab', mkt.tab); localStorage.setItem('sf_mkt_sort', mkt.sort);
+  localStorage.setItem('sf_mkt_aligned', mkt.aligned ? '1' : '0'); localStorage.setItem('sf_mkt_folded', JSON.stringify([...mkt.folded]));
+}
 function paintMarketQuotes() {
   document.querySelectorAll('td.live-q[data-q]').forEach(td => {
     const q = SFLife.quotes[td.dataset.q]; if (!q) return;
@@ -491,7 +535,8 @@ function renderMarket(results) {
   const bySym = {};
   results.forEach(r => (bySym[r.symbol] = bySym[r.symbol] || {})[r.timeframe || TF[r.interval]] = r);
   const q = ($('mktFilter').value || '').trim().toUpperCase();
-  $('marketRows').innerHTML = Object.entries(bySym).filter(([sym]) => !q || sym.includes(q)).map(([sym, tfs]) => {
+  const openBy = {}; signalRows.filter(x => x.status === 'PENDING').forEach(x => openBy[x.symbol] = (openBy[x.symbol] || 0) + 1);
+  const rowHtml = ([sym, tfs]) => {
     const cell = (tf) => { const r = tfs[tf]; if (!r) return '<td><span class="text-3">–</span></td>';
       if (r.error) return `<td><span class="badge badge-red" title="${esc(r.error)}">Error</span></td>`;
       const k = sym + tf, changed = prevTrend[k] && prevTrend[k] !== r.trend; prevTrend[k] = r.trend;
@@ -500,20 +545,41 @@ function renderMarket(results) {
     const order = ['D1', 'H4', 'H1', 'M15', 'M5'].filter(tf => tfs[tf] && !tfs[tf].error);
     const ts = order.map(tf => tfs[tf].trend);
     const td = !ts.length ? '<span class="text-3">–</span>'
-      : ts.every(t => t === 'up') ? '<span class="badge badge-green" title="Every timeframe points up">▲ All aligned</span>'
-      : ts.every(t => t === 'down') ? '<span class="badge badge-red" title="Every timeframe points down">▼ All aligned</span>'
+      : ts.every(t => t === 'up') ? '<span class="badge badge-green badge-aligned" title="Every timeframe points up">▲ All aligned</span>'
+      : ts.every(t => t === 'down') ? '<span class="badge badge-red badge-aligned" title="Every timeframe points down">▼ All aligned</span>'
       : `<span class="badge badge-yellow" title="${esc(order.map((tf, k) => tf + ' ' + ts[k]).join(', '))}">● Mixed</span>`;
     const close = (main.indicators || {}).close;
     if (close != null) setTimeout(() => { prevClose[sym] = close; });
     const waiting = [...new Set(Object.values(tfs).map(r => r.reason).filter(Boolean))][0] || '';
-    return `<tr><td class="mono"><b>${esc(sym)}</b></td>${cell('D1')}${cell('H4')}${cell('H1')}${cell('M15')}${cell('M5')}<td>${td}</td>
+    return `<tr class="m-row"><td class="mono sym-cell"><b>${esc(sym)}</b>${openBy[sym] ? `<a class="open-pill" href="#signals" title="Open signals on ${esc(sym)}">${openBy[sym]} open</a>` : ''}</td>${cell('D1')}${cell('H4')}${cell('H1')}${cell('M15')}${cell('M5')}<td>${td}</td>
       <td class="num mono"><span class="${close != null && prevClose[sym] != null && close !== prevClose[sym] ? (close > prevClose[sym] ? 'flash-up' : 'flash-down') : ''}">${close ?? '–'}</span></td>
-      <td class="live-q" data-q="${esc(sym)}"><span>${SFLife.quotes[sym] ? SFLife.quotes[sym].bid : '–'}</span></td><td class="hide-sm text-3" style="white-space:normal;font-size:.78rem">${esc(waiting)}</td></tr>`;
-  }).join('');
-  $('cards').innerHTML = results.map(r => {
+      <td class="live-q" data-q="${esc(sym)}"><span>${SFLife.quotes[sym] ? SFLife.quotes[sym].bid : '–'}</span></td><td class="hide-sm text-3 wait-cell" title="${esc(waiting)}"><span>${esc(waiting)}</span></td></tr>`;
+  };
+  // filter -> group -> sort
+  let entries = Object.entries(bySym).filter(([sym, tfs]) => (!q || sym.includes(q)) && inTab(sym, mkt.tab) && (!mkt.aligned || alignment(tfs).all));
+  const live = liveSyms();
+  const groupOf = (sym) => live.includes(sym) ? 'live' : assetClass(sym);
+  const cmp = mkt.sort === 'trend' ? (a, b) => alignment(b[1]).score - alignment(a[1]).score || a[0].localeCompare(b[0])
+    : mkt.sort === 'open' ? (a, b) => (openBy[b[0]] || 0) - (openBy[a[0]] || 0) || a[0].localeCompare(b[0])
+    : (a, b) => a[0].localeCompare(b[0]);
+  let html = '';
+  GROUPS.forEach(([g, label]) => {
+    const rows = entries.filter(([sym]) => groupOf(sym) === g).sort(cmp); if (!rows.length) return;
+    const al = rows.map(([, tfs]) => alignment(tfs).all), up = al.filter(x => x === 1).length, dn = al.filter(x => x === -1).length;
+    const folded = mkt.folded.has(g) && !q;
+    html += `<tr class="grp-row ${g === 'live' ? 'grp-live' : ''} ${folded ? 'collapsed' : ''}" data-g="${g}"><td colspan="10"><span class="chev">▼</span><span class="g-name">${esc(label)}</span>
+      <span class="g-meta">${rows.length} symbol${rows.length > 1 ? 's' : ''} · aligned <span class="text-green">▲${up}</span> <span class="text-red">▼${dn}</span> · ${rows.length - up - dn} mixed</span></td></tr>`;
+    html += rows.map(rowHtml).join('').replaceAll('<tr class="m-row">', `<tr class="m-row ${folded ? 'hide' : ''}" data-g="${g}">`);
+  });
+  $('marketRows').innerHTML = html || '<tr><td colspan="10" class="empty">No symbols match these filters.</td></tr>';
+  $('mktCount').textContent = `${entries.length} of ${Object.keys(bySym).length} symbols`;
+  const counts = Object.fromEntries(TABS.map(([t]) => [t, Object.keys(bySym).filter(sym => inTab(sym, t)).length]));
+  $('mktTabs').innerHTML = TABS.filter(([t]) => t === 'all' || counts[t]).map(([t, l]) =>
+    `<button class="mkt-tab ${mkt.tab === t ? 'active' : ''}" data-t="${t}">${l}<span class="n">${counts[t]}</span></button>`).join('');
+  $('cards').innerHTML = results.map((r, ci) => {
     const i = r.indicators || {};
     const note = closed ? (r.note || '').replace(/;?\s*Latest candle is old[^;]*/,'').trim() : r.note;
-    return `<div class="glass mcard">
+    return `<div class="glass mcard" style="--d:${Math.min(ci, 20) * 0.03}s">
       <div style="display:flex;justify-content:space-between"><span><span class="sym">${esc(r.symbol)}</span> <span class="tf">${esc(r.timeframe || r.interval)}</span></span>
         ${r.error ? '<span class="badge badge-red">Error</span>' : trendBadge(r.trend)}</div>
       ${r.error ? `<div class="err">${esc(r.error)}</div>` : `
@@ -525,6 +591,28 @@ function renderMarket(results) {
         <span>Candle closed ${fmtTime(r.bar_close)} · ${esc(r.provider)}</span></div>`}
     </div>`; }).join('');
 }
+
+$('mktTabs').addEventListener('click', (e) => { const b = e.target.closest('.mkt-tab'); if (!b) return;
+  mkt.tab = b.dataset.t; saveMkt(); renderMarket(lastResults); });
+$('mktSort').value = mkt.sort; $('mktAligned').checked = mkt.aligned;
+$('mktSort').onchange = () => { mkt.sort = $('mktSort').value; saveMkt(); renderMarket(lastResults); };
+$('mktAligned').onchange = () => { mkt.aligned = $('mktAligned').checked; saveMkt(); renderMarket(lastResults); };
+$('mktFold').onclick = () => {
+  const gs = [...document.querySelectorAll('#marketRows .grp-row')].map(r => r.dataset.g);
+  const allFolded = gs.every(g => mkt.folded.has(g));
+  gs.forEach(g => allFolded ? mkt.folded.delete(g) : mkt.folded.add(g));
+  $('mktFold').textContent = allFolded ? 'Fold all' : 'Unfold all'; saveMkt(); renderMarket(lastResults);
+};
+$('marketRows').addEventListener('click', (e) => {
+  const gr = e.target.closest('.grp-row'); if (!gr) return;
+  const g = gr.dataset.g, fold = !mkt.folded.has(g);
+  fold ? mkt.folded.add(g) : mkt.folded.delete(g); saveMkt();
+  gr.classList.toggle('collapsed', fold);
+  document.querySelectorAll(`#marketRows tr.m-row[data-g="${g}"]`).forEach((r, i) => {
+    r.classList.toggle('hide', fold);
+    if (!fold) { r.classList.remove('row-in'); void r.offsetWidth; r.classList.add('row-in'); r.style.setProperty('--d', Math.min(i, 15) * 0.03 + 's'); }
+  });
+});
 
 $('detailsBtn').onclick = () => {
   const c = $('cards'); c.hidden = !c.hidden;
@@ -950,7 +1038,33 @@ function showPage() {
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
   document.querySelectorAll('.pagenav a').forEach(a => a.classList.toggle('active', a.dataset.page === name));
 }
-window.addEventListener('hashchange', () => { showPage(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { showPage(); window.scrollTo(0, 0); glideAll(); });
+
+// gliding underline for the page menu and the Results tabs
+function glide(container, activeSel) {
+  if (!container) return;
+  let bar = container.querySelector(':scope > .glide');
+  if (!bar) { bar = document.createElement('span'); bar.className = 'glide'; container.appendChild(bar); }
+  const a = container.querySelector(activeSel); if (!a || !a.offsetWidth) return;
+  bar.style.left = a.offsetLeft + 'px'; bar.style.width = a.offsetWidth + 'px';
+}
+function glideAll() { glide(document.querySelector('.pagenav-inner'), 'a.active'); glide(document.querySelector('.tabs'), '.tab.active'); }
+window.addEventListener('resize', glideAll);
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setTimeout(glideAll)));
+setTimeout(glideAll, 50); document.fonts && document.fonts.ready.then(glideAll);
+
+// gentle 3D tilt on trade cards, spotlight on stat tiles (mouse only, off with reduced motion)
+document.addEventListener('mousemove', (e) => {
+  if (SFLife.reduced()) return;
+  const tile = e.target.closest('.bento');
+  if (tile) { const r = tile.getBoundingClientRect(); tile.style.setProperty('--mx', (e.clientX - r.left) + 'px'); tile.style.setProperty('--my', (e.clientY - r.top) + 'px'); }
+  const c = e.target.closest('.tcard');
+  document.querySelectorAll('.tcard.tilt').forEach(x => { if (x !== c) { x.classList.remove('tilt'); x.style.transform = ''; } });
+  if (!c) return;
+  const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  c.classList.add('tilt'); c.style.transform = `perspective(900px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg) translateY(-3px)`;
+});
+document.addEventListener('mouseleave', () => document.querySelectorAll('.tcard.tilt').forEach(x => { x.classList.remove('tilt'); x.style.transform = ''; }));
 showPage();
 loadStatus(); loadSignals(); loadStats();
 SFLife.pollQuotes(quoteSymbols, () => { paintLiveRows(); paintMarketQuotes(); paintRowR(); if (lastStatus) renderHealth(lastStatus); });

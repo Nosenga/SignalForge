@@ -186,3 +186,10 @@
   });
   new MutationObserver(fill).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+/* Drop one-shot entrance classes once they finish, so hover lift and tilt can take over the transform. */
+document.addEventListener('animationend', (e) => {
+  const t = e.target;
+  if (t.classList && t.classList.contains('tcard') && (e.animationName === 'sfFadeUp' || e.animationName === 'sfNewCard')) t.classList.remove('enter', 'is-new');
+  if (t.classList && t.classList.contains('mcard') && e.animationName === 'sfFlipIn') t.style.animation = 'none';
+});

@@ -122,6 +122,20 @@ class MT5Provider(MarketDataProvider):
                     "vol_min": float(info.volume_min), "vol_step": float(info.volume_step),
                     "vol_max": float(info.volume_max)}
 
+    # ------------------------------------------------------------------ live quotes
+    def quotes(self, symbols) -> dict:
+        """Read-only: latest bid/ask per symbol from the open terminal (for the dashboard's live prices)."""
+        out = {}
+        with self._lock:
+            mt5 = self._connect()
+            for symbol in symbols:
+                sym = SYMBOLS.get(symbol, {}).get("mt5", symbol) + self.suffix
+                t = mt5.symbol_info_tick(sym)
+                if t is None or not t.bid:
+                    continue
+                out[symbol] = {"bid": float(t.bid), "ask": float(t.ask), "time": int(t.time)}
+        return out
+
     # ------------------------------------------------------------------ data
     def get_candles(self, symbol: str, interval: str, count: int) -> List[Candle]:
         if interval not in INTERVALS:

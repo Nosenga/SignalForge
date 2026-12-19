@@ -757,6 +757,18 @@ class SignalEngine:
         }
 
     # ---------------------------------------------------------------- status
+    def quotes(self, symbols) -> dict:
+        """Latest bid/ask for known symbols from the first provider that has live quotes (MT5). Never raises."""
+        symbols = [x for x in dict.fromkeys(symbols) if x in SYMBOLS][:40]
+        for p in self._providers():
+            if not hasattr(p, "quotes"):
+                continue
+            try:
+                return {"source": p.name, "quotes": p.quotes(symbols)}
+            except Exception as e:  # MT5 closed, etc.
+                return {"source": p.name, "quotes": {}, "error": str(e)}
+        return {"source": None, "quotes": {}}
+
     def status(self) -> dict:
         return {
             "configured": self.is_configured(),

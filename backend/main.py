@@ -289,6 +289,12 @@ async def upcoming_news():
         await asyncio.to_thread(news.calendar.refresh)
     return news.calendar.status(signal_engine.symbols)
 
+@app.get("/api/quotes")
+async def live_quotes(symbols: str = ""):
+    """Live bid/ask for the dashboard (MT5 only, read-only). symbols = comma separated, max 40."""
+    wanted = [x.strip().upper() for x in symbols.split(",") if x.strip()]
+    return await asyncio.to_thread(signal_engine.quotes, wanted)
+
 @app.get("/api/engine/status")
 def engine_status():
     """Provider, API usage, last scan per symbol (trend, indicators) and next scheduled scan."""

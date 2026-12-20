@@ -29,7 +29,10 @@ def limits() -> dict:
             "daily_loss_percent": settings.challenge_daily_loss_percent, "max_loss_percent": settings.challenge_max_loss_percent,
             "max_loss_money": round(b * settings.challenge_max_loss_percent / 100, 2), "daily_basis": settings.challenge_daily_basis,
             "leverage": settings.challenge_leverage, "day_reset_utc_hour": settings.challenge_day_reset_utc_hour,
-            "start": settings.challenge_start or None}
+            "start": settings.challenge_start or None, "type": settings.challenge_type,
+            "has_target": settings.challenge_target_percent > 0, "trailing": settings.challenge_trailing,
+            "trailing_lock": settings.challenge_trailing_lock, "consistency_percent": settings.challenge_consistency_percent,
+            "max_risk_percent": settings.challenge_max_risk_percent, "profit_split": settings.challenge_profit_split}
 
 
 def day_start(now: datetime) -> datetime:
@@ -55,7 +58,15 @@ def tracker(trades: List[dict], now: Optional[datetime] = None) -> dict:
         except ValueError:
             pass
     trades = sorted(trades, key=lambda t: _aware(t["closed_at"]))
-    floor_total = start_bal - L["max_loss_money"]
+    peak = start_bal
+
+    def floor_for(pk: float) -> float:
+        """Max-loss floor: static from the start, or trailing the highest balance (optionally locked at the start)."""
+        if not settings.challenge_trailing:
+            return start_bal - L["max_loss_money"]
+        f = pk - L["max_loss_money"]
+        return min(f, start_bal) if settings.challenge_trailing_lock else f
+
     bal, breached, worst_day = start_bal, None, None
     days: Dict[datetime, dict] = {}
     for t in trades:
@@ -63,13 +74,15 @@ def tracker(trades: List[dict], now: Optional[datetime] = None) -> dict:
         if d not in days:
             days[d] = {"start": bal, "pnl": 0.0, "trades": 0}
         bal += t["pnl"]
+        floor_now = floor_for(peak)                 # the floor in force when this trade closed
+        peak = max(peak, bal)
         days[d]["pnl"] += t["pnl"]
         days[d]["trades"] += 1
         basis = days[d]["start"] if L["daily_basis"] == "day_start" else start_bal
         if breached is None and bal < days[d]["start"] - basis * L["daily_loss_percent"] / 100 - 1e-9:
             breached = f"Daily loss limit broken on {d.date()} (by your log)"
-        if breached is None and bal <= floor_total + 1e-9:
-            breached = "Max loss limit reached (by your log)"
+        if breached is None and bal <= floor_now + 1e-9:
+            breached = ("Trailing max loss hit" if settings.challenge_trailing else "Max loss limit reached") + " (by your log)"
         if worst_day is None or days[d]["pnl"] < worst_day:
             worst_day = days[d]["pnl"]
     today = day_start(now)
@@ -77,22 +90,37 @@ def tracker(trades: List[dict], now: Optional[datetime] = None) -> dict:
     basis = t_day["start"] if L["daily_basis"] == "day_start" else start_bal
     daily_limit = basis * L["daily_loss_percent"] / 100
     room_today = round(daily_limit + t_day["pnl"], 2)
+    floor_total = floor_for(peak)
     room_total = round(bal - floor_total, 2)
     room = min(room_today, room_total)
     profit = bal - start_bal
-    passed = profit >= L["target_money"] - 1e-9
+    passed = L["has_target"] and profit >= L["target_money"] - 1e-9
+    # consistency: the best day may be at most N% of the total profit
+    best_day = max((d["pnl"] for d in days.values()), default=0.0)
+    cons_pct = L["consistency_percent"]
+    cons = None
+    if cons_pct > 0:
+        share = best_day / profit if profit > 0 and best_day > 0 else None
+        need = best_day / (cons_pct / 100) if best_day > 0 else 0.0
+        cons = {"limit": cons_pct, "best_day": round(best_day, 2), "share": round(share, 4) if share is not None else None,
+                "ok": profit > 0 and share is not None and share <= cons_pct / 100 + 1e-9,
+                "profit_needed": round(max(0.0, need - profit), 2), "green_days": sum(1 for d in days.values() if d["pnl"] > 0)}
+    split = L["profit_split"]
+    payout = round(max(0.0, profit) * split / 100, 2) if split > 0 else None
     status = "FAILED" if breached else "PASSED" if passed else "ACTIVE"
     wins = sum(1 for t in trades if t["pnl"] > 0)
     return {
         **L, "status": status, "breached": breached, "trades": len(trades), "wins": wins,
         "current_balance": round(bal, 2), "profit": round(profit, 2),
-        "progress": round(max(0.0, min(1.0, profit / L["target_money"])) if L["target_money"] else 0, 4),
-        "to_target": round(max(0.0, L["target_money"] - profit), 2),
+        "progress": round(max(0.0, min(1.0, profit / L["target_money"])), 4) if L["has_target"] else None,
+        "to_target": round(max(0.0, L["target_money"] - profit), 2) if L["has_target"] else None,
+        "peak_balance": round(peak, 2), "consistency": cons, "payout_estimate": payout,
+        "payout_ready": bool(split > 0 and profit > 0 and not breached and (cons is None or cons["ok"])),
         "today": {"start": today.isoformat(), "resets_at": (today + timedelta(days=1)).isoformat(), "pnl": round(t_day["pnl"], 2),
                   "trades": t_day["trades"], "limit": round(daily_limit, 2), "room": room_today,
                   "used": round(max(0.0, -t_day["pnl"]) / daily_limit, 4) if daily_limit else 0},
-        "total": {"floor": round(floor_total, 2), "room": room_total,
-                  "used": round(max(0.0, start_bal - bal) / L["max_loss_money"], 4) if L["max_loss_money"] else 0},
+        "total": {"floor": round(floor_total, 2), "room": room_total, "trailing": settings.challenge_trailing,
+                  "used": round(max(0.0, min(1.0, 1 - room_total / L["max_loss_money"])), 4) if L["max_loss_money"] else 0},
         "trades_left_today": max(0, int(room // risk)) if risk > 0 and room > 0 else 0,
         "worst_day": round(worst_day, 2) if worst_day is not None else None,
         "can_trade": status == "ACTIVE" and room >= risk,
@@ -150,6 +178,9 @@ def lot_for(signal, provider, convert=None) -> Optional[dict]:
         if not out:
             return None
         out["margin"] = _margin(info, sym, out["lot"])
+        mx = settings.challenge_max_risk_percent
+        out["over_max_risk"] = bool(mx > 0 and out["risk_money"] > settings.challenge_balance * mx / 100 + 1e-9)
+        out["max_risk_money"] = round(settings.challenge_balance * mx / 100, 2) if mx > 0 else None
         out["currency"] = settings.challenge_currency
         return out
     except Exception as e:

@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/tradeforge-theme.css">
 <link rel="stylesheet" href="/static/cryptoforge-candles.css">
-<link rel="stylesheet" href="/static/life.css?v=11">
+<link rel="stylesheet" href="/static/life.css?v=12">
 <style>
   /* SignalForge-specific layout on top of the TradeForge theme */
   .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
@@ -329,11 +329,11 @@
         <span class="ch-status" id="chStatus">–</span>
       </div>
       <div class="meters">
-        <div class="glass meter"><div class="m-top"><span>Profit target</span><span id="chTargetPct">–</span></div>
-          <span class="m-big" id="chProfit">–</span><div class="bar goal"><i id="chGoalBar"></i></div><span class="m-sub" id="chGoalSub">–</span></div>
+        <div class="glass meter"><div class="m-top"><span id="chM1Title">Profit target</span><span id="chTargetPct">–</span></div>
+          <span class="m-big" id="chProfit">–</span><div class="bar goal" id="chGoalWrap"><i id="chGoalBar"></i></div><span class="m-sub" id="chGoalSub">–</span></div>
         <div class="glass meter"><div class="m-top"><span>Today's loss room</span><span id="chDayPct">–</span></div>
           <span class="m-big" id="chDayRoom">–</span><div class="bar risk" id="chDayBarWrap"><i id="chDayBar"></i></div><span class="m-sub" id="chDaySub">–</span></div>
-        <div class="glass meter"><div class="m-top"><span>Max loss room</span><span id="chMaxPct">–</span></div>
+        <div class="glass meter"><div class="m-top"><span id="chMaxTitle">Max loss room</span><span id="chMaxPct">–</span></div>
           <span class="m-big" id="chMaxRoom">–</span><div class="bar risk" id="chMaxBarWrap"><i id="chMaxBar"></i></div><span class="m-sub" id="chMaxSub">–</span></div>
       </div>
       <div id="chAlert"></div>
@@ -1080,11 +1080,12 @@ function challengeLine(s) {
   if (!l) return '';
   if (l.lot == null) return `<div class="ch-line">🏆 Challenge lot: <span class="text-3">can't work it out (${esc(l.why || 'no MT5 data')})</span></div>`;
   const room = Math.min(ch.today.room, ch.total.room);
-  const cls = ch.status !== 'ACTIVE' || l.risk_money > room ? 'bad' : l.over_risk || l.risk_money > room * 0.5 ? 'warn' : '';
+  const cls = ch.status === 'FAILED' || l.risk_money > room || l.over_max_risk ? 'bad' : ch.status === 'PASSED' || l.over_risk || l.risk_money > room * 0.5 ? 'warn' : '';
   const warn = ch.status === 'FAILED' ? ' · ⛔ challenge failed by your log'
     : ch.status === 'PASSED' ? ' · ✅ target reached, no need to risk it'
     : l.risk_money > room ? ` · ⚠ could break ${room === ch.today.room ? "today's " + ch.daily_loss_percent + '%' : 'the ' + ch.max_loss_percent + '% max'} limit (room ${money(room)})`
-    : l.over_risk ? ` · ⚠ even the minimum lot risks more than ${ch.risk_percent}%` : '';
+    : l.over_max_risk ? ` · ⛔ even ${l.lot} lot risks ${l.risk_pct}%, over the firm's ${ch.max_risk_percent}% max per trade: skip this one`
+    : l.over_risk ? ` · ⚠ even the minimum lot risks ${l.risk_pct}%, more than your ${ch.risk_percent}%` : '';
   return `<div class="ch-line ${cls}">🏆 Challenge: <b>lot ${l.lot}</b> · risks ${money(l.risk_money)}${l.margin != null ? ` · margin ${money(l.margin)} at 1:${ch.leverage}` : ''}${warn}</div>`;
 }
 function renderChallenge() {
@@ -1095,18 +1096,32 @@ function renderChallenge() {
   const strip = $('chStrip'); strip.hidden = false;
   strip.className = 'ch-strip ' + (ch.status === 'FAILED' || !ch.can_trade ? 'bad' : ch.status === 'PASSED' ? 'good' : '');
   strip.innerHTML = `<span class="ch-title">🏆 ${esc(ch.name)}</span><span>Balance <b>${money(ch.current_balance, C)}</b></span>
-    <span>Target <b>${pct(ch.progress)}</b> (${money(ch.to_target, C)} to go)</span><span>Today's room <b>${money(ch.today.room, C)}</b></span>
+    ${ch.has_target ? `<span>Target <b>${pct(ch.progress)}</b> (${money(ch.to_target, C)} to go)</span>` : `<span>Profit <b>${money(ch.profit, C)}</b>${ch.payout_estimate != null ? ` · payout ≈ <b>${money(ch.payout_estimate, C)}</b>` : ''}</span>`}
+    <span>Today's room <b>${money(ch.today.room, C)}</b></span>${ch.trailing ? `<span>Floor <b>${money(ch.total.floor, C)}</b></span>` : ''}
     <span><b>${ch.trades_left_today}</b> losing trades left today at ${money(ch.risk_money, C)}</span><span class="text-3">${ch.status === 'ACTIVE' ? '' : ch.status}</span>`;
   // page
   $('chName').textContent = '🏆 ' + ch.name;
   $('chSub').textContent = `Started ${money(ch.balance, C)} · risk ${ch.risk_percent}% (${money(ch.risk_money, C)}) a trade · 1:${ch.leverage} · ${ch.trades} trade${ch.trades === 1 ? '' : 's'} logged, ${ch.wins} won`;
   const st = $('chStatus'); st.textContent = ch.status; st.className = 'ch-status ' + ch.status;
   SFLife.countUp($('chProfit'), ch.profit, {decimals: 2, sign: true, colour: true, bump: false});
-  $('chTargetPct').textContent = `${pct(ch.progress)} of ${ch.target_percent}%`;
-  $('chGoalSub').textContent = ch.status === 'PASSED' ? 'Target reached 🎉 stop and check the firm\'s other rules (min. days etc.)' : `${money(ch.to_target, C)} to go to ${money(ch.balance + ch.target_money, C)}`;
+  if (ch.has_target) {
+    $('chM1Title').textContent = 'Profit target';
+    $('chTargetPct').textContent = `${pct(ch.progress)} of ${ch.target_percent}%`;
+    $('chGoalSub').textContent = ch.status === 'PASSED' ? 'Target reached 🎉 stop and check the firm\'s other rules (min. days etc.)' : `${money(ch.to_target, C)} to go to ${money(ch.balance + ch.target_money, C)}`;
+  } else {
+    const c = ch.consistency;
+    $('chM1Title').textContent = c ? `Profit · consistency (${c.limit}%)` : 'Profit';
+    $('chTargetPct').textContent = c && c.share != null ? `best day ${pct(c.share)}` : '';
+    $('chGoalSub').innerHTML = (ch.payout_estimate != null ? `Payout at ${ch.profit_split}% ≈ <b>${money(ch.payout_estimate, C)}</b>` : '')
+      + (c ? (ch.profit <= 0 ? ` · no profit yet` : c.ok ? ` · <span class="text-green">consistent ✓</span> (${c.green_days} green day${c.green_days === 1 ? '' : 's'})`
+        : ` · <span class="text-yellow">best day ${money(c.best_day, C)} is over ${c.limit}%: make ${money(c.profit_needed, C)} more on other days</span>`) : '');
+  }
   const setBar = (wrapId, barId, used) => { const w = $(wrapId); if (w) { w.classList.toggle('warn', used >= .5 && used < .8); w.classList.toggle('danger', used >= .8); }
     requestAnimationFrame(() => { $(barId).style.width = Math.min(100, used * 100) + '%'; }); };
-  requestAnimationFrame(() => { $('chGoalBar').style.width = Math.min(100, ch.progress * 100) + '%'; });
+  // goal bar: target progress, or (no target) how close the best day is to the consistency limit, inverted so full = consistent
+  const c1 = ch.consistency, goal = ch.has_target ? ch.progress : c1 && c1.share != null ? Math.min(1, (c1.limit / 100) / c1.share) : 0;
+  $('chGoalWrap').title = ch.has_target ? 'Progress to the profit target' : 'Full = your best day is within the consistency limit';
+  requestAnimationFrame(() => { $('chGoalBar').style.width = Math.min(100, goal * 100) + '%'; });
   SFLife.countUp($('chDayRoom'), ch.today.room, {decimals: 2, colour: false, unit: '', bump: false});
   $('chDayPct').textContent = `${pct(ch.today.used)} used`;
   const resetIn = (toDate(ch.today.resets_at) - Date.now()) / 1000;
@@ -1114,11 +1129,15 @@ function renderChallenge() {
   setBar('chDayBarWrap', 'chDayBar', ch.today.used);
   SFLife.countUp($('chMaxRoom'), ch.total.room, {decimals: 2, colour: false, unit: '', bump: false});
   $('chMaxPct').textContent = `${pct(ch.total.used)} used`;
-  $('chMaxSub').textContent = `Never below ${money(ch.total.floor, C)} (${ch.max_loss_percent}% of ${money(ch.balance, C)})`;
+  $('chMaxTitle').textContent = ch.trailing ? 'Trailing max loss room' : 'Max loss room';
+  $('chMaxSub').textContent = ch.trailing
+    ? `Floor ${money(ch.total.floor, C)} = highest balance ${money(ch.peak_balance, C)} − ${ch.max_loss_percent}%${ch.trailing_lock ? ` (stops at ${money(ch.balance, C)})` : ''}. It moves up when you make new highs.`
+    : `Never below ${money(ch.total.floor, C)} (${ch.max_loss_percent}% of ${money(ch.balance, C)})`;
   setBar('chMaxBarWrap', 'chMaxBar', ch.total.used);
   const room = Math.min(ch.today.room, ch.total.room);
   $('chAlert').innerHTML = ch.status === 'FAILED' ? `<div class="ch-alert bad">⛔ ${esc(ch.breached)}. Check your firm's dashboard; if it agrees, this attempt is over. Set CHALLENGE_START for the next one.</div>`
     : ch.status === 'PASSED' ? `<div class="ch-alert good">🎉 Profit target reached by your log. Don't add risk now; check the firm's dashboard and any minimum trading days.</div>`
+    : ch.payout_ready && room >= ch.risk_money ? `<div class="ch-alert good">💸 By your log you could ask for a payout of about ${money(ch.payout_estimate, C)} (${ch.profit_split}% of ${money(ch.profit, C)}). Check the firm's payout rules first.</div>`
     : room < ch.risk_money ? `<div class="ch-alert bad">⛔ No room for another ${money(ch.risk_money, C)} loss ${room === ch.today.room ? 'today' : 'at all'}: one more full stop could break the rule. Stop for ${room === ch.today.room ? 'today' : 'now'}.</div>`
     : ch.trades_left_today <= 2 ? `<div class="ch-alert warn">⚠ Only ${ch.trades_left_today} more losing trade${ch.trades_left_today === 1 ? '' : 's'} at ${money(ch.risk_money, C)} before today's ${ch.daily_loss_percent}% limit.</div>` : '';
   $('chQuick').innerHTML = [['+2R', 2], ['+1R', 1], ['BE', 0], ['−1R', -1]].map(([l, k]) =>
@@ -1128,8 +1147,10 @@ function renderChallenge() {
     <td class="num mono ${t.pnl > 0 ? 'text-green' : t.pnl < 0 ? 'text-red' : ''}">${money(t.pnl, C)}</td><td class="num mono">${money(t.after, C)}</td>
     <td class="hide-sm text-3">${esc(t.note || '')}</td><td><button class="ch-del" data-id="${t.id}" title="Remove this entry">✕</button></td></tr>`).join('')
     : '<tr><td colspan="6" class="empty">No trades logged yet. After you close a trade on the challenge account, enter its P/L above.</td></tr>';
-  $('chRules').innerHTML = `<b>Target</b> +${ch.target_percent}% = ${money(ch.target_money, C)} · <b>Daily loss</b> ${ch.daily_loss_percent}% of ${ch.daily_basis === 'day_start' ? "the day's starting balance" : 'the starting balance'}, day starts ${String(ch.day_reset_utc_hour).padStart(2, '0')}:00 UTC ·
-    <b>Max loss</b> ${ch.max_loss_percent}% = never below ${money(ch.total.floor, C)} · <b>Risk</b> ${ch.risk_percent}% = ${money(ch.risk_money, C)} a trade · <b>Leverage</b> 1:${ch.leverage}.<br>
+  $('chRules').innerHTML = `<b>Type</b> ${esc(ch.type)} · ${ch.has_target ? `<b>Target</b> +${ch.target_percent}% = ${money(ch.target_money, C)}` : '<b>Target</b> none'} · <b>Daily loss</b> ${ch.daily_loss_percent}% of ${ch.daily_basis === 'day_start' ? "the day's starting balance" : 'the starting balance'}, day starts ${String(ch.day_reset_utc_hour).padStart(2, '0')}:00 UTC ·
+    <b>Max loss</b> ${ch.max_loss_percent}%${ch.trailing ? ` trailing (from your highest balance${ch.trailing_lock ? ', stops at the start' : ''})` : ''}, floor now ${money(ch.total.floor, C)} ·
+    <b>Your risk</b> ${ch.risk_percent}% = ${money(ch.risk_money, C)} a trade${ch.max_risk_percent ? ` (firm's max ${ch.max_risk_percent}% = ${money(ch.balance * ch.max_risk_percent / 100, C)})` : ''} ·
+    ${ch.consistency_percent ? `<b>Consistency</b> best day ≤ ${ch.consistency_percent}% of total profit · ` : ''}${ch.profit_split ? `<b>Split</b> ${ch.profit_split}% · ` : ''}<b>Leverage</b> 1:${ch.leverage}.<br>
     Balance here = start + the trades you log, so open (floating) losses aren't counted: your firm counts them, so its dashboard is the final word.
     Lot sizes use HFM's contract sizes from your MT5 terminal; check one lot size on the challenge platform once. Change any of this in backend/.env (CHALLENGE_*). Display only: SignalForge never places trades.`;
 }

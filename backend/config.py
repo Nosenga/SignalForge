@@ -53,13 +53,19 @@ class Settings(BaseSettings):
     challenge_balance: float = 2500.0          # starting balance of the challenge account
     challenge_currency: str = "USD"
     challenge_risk_percent: float = 0.5        # risk per trade, % of the starting balance
-    challenge_target_percent: float = 8.0      # profit target
+    challenge_target_percent: float = 8.0      # profit target (0 = none, e.g. instant accounts)
     challenge_daily_loss_percent: float = 3.0  # max loss in one day
     challenge_max_loss_percent: float = 5.0    # max total loss (static, from the starting balance)
     challenge_daily_basis: str = "day_start"   # day_start = 3% of the balance at the start of the day | initial
     challenge_leverage: float = 30.0           # 1:30, for the margin estimate
     challenge_day_reset_utc_hour: int = 22     # the firm's "day" starts at this UTC hour (22 = midnight SAST)
     challenge_start: str = ""                  # YYYY-MM-DD: ignore logged trades before this date (new attempt)
+    challenge_type: str = "evaluation"         # evaluation (has a target) | instant (funded at once, no target)
+    challenge_trailing: bool = False           # max loss trails the highest balance (floor = peak - MAX_LOSS%)
+    challenge_trailing_lock: bool = False      # once the trailing floor reaches the starting balance it stops there
+    challenge_consistency_percent: float = 0.0 # e.g. 15: no single day may be more than 15% of total profit (0 = off)
+    challenge_max_risk_percent: float = 0.0    # firm's max risk per trade, % of the starting balance (0 = off)
+    challenge_profit_split: float = 0.0        # your share of the profit, % (e.g. 90) for the payout estimate
 
     # --- Risk / filters (chosen from a backtest on Twelve Data history, see SIGNALS.md) ---
     sl_atr_mult: float = 2.5                 # EMA setups: stop = 2.5 x ATR14 (was 1.5, too tight)

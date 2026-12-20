@@ -75,6 +75,65 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(t["current_balance"], 2525.0)
 
 
+INSTANT = dict(challenge_type="instant", challenge_target_percent=0.0, challenge_trailing=True, challenge_trailing_lock=False,
+               challenge_consistency_percent=15.0, challenge_max_risk_percent=1.0, challenge_profit_split=90.0)
+
+
+class InstantTests(unittest.TestCase):
+    def setUp(self):
+        self.patches = [mock.patch.object(settings, k, v) for k, v in INSTANT.items()]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_no_target_never_passes(self):
+        t = challenge.tracker([{"closed_at": D(d), "pnl": 60.0} for d in range(10, 15)], now=D(16))
+        self.assertEqual(t["status"], "ACTIVE")
+        self.assertIsNone(t["progress"])
+        self.assertFalse(t["has_target"])
+
+    def test_floor_trails_highest_balance(self):
+        # +100, then -70 and -55 on two days (each inside the daily limit): 2475 = peak 2600 - 125 -> breached
+        trades = [{"closed_at": D(10), "pnl": 100.0}, {"closed_at": D(11), "pnl": -70.0}, {"closed_at": D(12), "pnl": -55.0}]
+        t = challenge.tracker(trades, now=D(13))
+        self.assertEqual(t["peak_balance"], 2600.0)
+        self.assertEqual(t["total"]["floor"], 2475.0)
+        self.assertEqual(t["status"], "FAILED")
+        self.assertIn("Trailing", t["breached"])
+
+    def test_trailing_room_after_gain(self):
+        t = challenge.tracker([{"closed_at": D(10), "pnl": 100.0}], now=D(11))
+        self.assertEqual(t["total"]["floor"], 2475.0)
+        self.assertEqual(t["total"]["room"], 125.0)
+        self.assertEqual(t["total"]["used"], 0.0)
+
+    def test_trailing_lock_at_start(self):
+        with mock.patch.object(settings, "challenge_trailing_lock", True):
+            t = challenge.tracker([{"closed_at": D(10), "pnl": 300.0}], now=D(11))
+        self.assertEqual(t["total"]["floor"], 2500.0)       # 2800 - 125 = 2675 would be the unlocked floor
+
+    def test_consistency_and_payout(self):
+        trades = [{"closed_at": D(10), "pnl": 60.0}, {"closed_at": D(11), "pnl": 20.0}, {"closed_at": D(12), "pnl": 20.0}]
+        t = challenge.tracker(trades, now=D(13))
+        c = t["consistency"]
+        self.assertEqual(c["best_day"], 60.0)
+        self.assertAlmostEqual(c["share"], 0.6)
+        self.assertFalse(c["ok"])
+        self.assertEqual(c["profit_needed"], 300.0)        # 60 / 0.15 = 400 total needed, have 100
+        self.assertEqual(t["payout_estimate"], 90.0)
+        self.assertFalse(t["payout_ready"])
+
+    def test_consistent_profit_is_payout_ready(self):
+        trades = [{"closed_at": D(d), "pnl": 10.0} for d in range(1, 9)]   # 8 days x $10: best day 12.5% of $80
+        t = challenge.tracker(trades, now=D(10))
+        self.assertTrue(t["consistency"]["ok"])
+        self.assertTrue(t["payout_ready"])
+        self.assertEqual(t["payout_estimate"], 72.0)
+
+
 class LotTests(unittest.TestCase):
     def setUp(self):
         challenge._INFO_CACHE.clear()
@@ -87,6 +146,10 @@ class LotTests(unittest.TestCase):
         self.assertTrue(out["over_risk"])
         self.assertAlmostEqual(out["risk_money"], 16.91, places=2)
         self.assertAlmostEqual(out["margin"], round(0.01 * 100 * 3650 / 30, 2))
+        self.assertFalse(out["over_max_risk"])          # max-risk rule off by default
+        with mock.patch.object(settings, "challenge_max_risk_percent", 0.5):
+            challenge._INFO_CACHE.clear()
+            self.assertTrue(challenge.lot_for(sig, Prov(GOLD))["over_max_risk"])   # $16.91 > $12.50
 
     def test_usdjpy_lot(self):
         # stop 0.50 yen: loss per lot = 0.5/0.001 * (0.001*100000/160) = $312.5 -> 12.5/312.5 = 0.04 lots

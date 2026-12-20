@@ -289,6 +289,75 @@ async def upcoming_news():
         await asyncio.to_thread(news.calendar.refresh)
     return news.calendar.status(signal_engine.symbols)
 
+# ------------------------------------------------------------------ prop-firm challenge mode (display only)
+import challenge
+from models import ChallengeTrade
+from pydantic import BaseModel as _BM
+
+
+class ChallengeTradeIn(_BM):
+    pnl: float
+    symbol: Optional[str] = None
+    signal_id: Optional[int] = None
+    note: Optional[str] = None
+    closed_at: Optional[datetime] = None
+
+
+def _challenge_convert(prov):
+    def convert(frm: str, to: str):
+        if not frm or not to or frm == to or not hasattr(prov, "quotes"):
+            return None
+        try:
+            q = prov.quotes([to + frm, frm + to])
+        except Exception:
+            return None
+        if (to + frm) in q:                       # e.g. USDZAR: 1 USD = x ZAR, so ZAR -> USD = 1/x
+            return 1.0 / ((q[to + frm]["bid"] + q[to + frm]["ask"]) / 2)
+        if (frm + to) in q:
+            return (q[frm + to]["bid"] + q[frm + to]["ask"]) / 2
+        return None
+    return convert
+
+
+@app.get("/api/challenge")
+def challenge_status(db: Session = Depends(get_db)):
+    if not challenge.enabled():
+        return {"enabled": False, **challenge.limits()}
+    rows = db.query(ChallengeTrade).order_by(ChallengeTrade.closed_at.desc()).all()
+    out = challenge.tracker([{"closed_at": r.closed_at, "pnl": r.pnl} for r in rows])
+    out["enabled"] = True
+    out["journal"] = [{"id": r.id, "closed_at": challenge._aware(r.closed_at).isoformat(), "pnl": r.pnl, "symbol": r.symbol,
+                       "signal_id": r.signal_id, "note": r.note} for r in rows[:100]]
+    prov = next((p for p in signal_engine._providers() if hasattr(p, "sizing_info")), None)
+    conv = _challenge_convert(prov) if prov else None
+    lots = {}
+    for sig in db.query(Signal).filter(Signal.status == "PENDING").order_by(Signal.received_at.desc()).limit(80):
+        lots[sig.id] = challenge.lot_for(sig, prov, conv)
+    out["lots"] = lots
+    return out
+
+
+@app.post("/api/challenge/trades")
+def challenge_add_trade(t: ChallengeTradeIn, db: Session = Depends(get_db)):
+    if not challenge.enabled():
+        raise HTTPException(400, "Challenge mode is off: set CHALLENGE_MODE=true in backend/.env")
+    if abs(t.pnl) > settings.challenge_balance:
+        raise HTTPException(400, "That P/L is bigger than the whole account: check the number")
+    row = ChallengeTrade(pnl=round(t.pnl, 2), symbol=(t.symbol or "").upper()[:20] or None, signal_id=t.signal_id,
+                         note=(t.note or "")[:200] or None, closed_at=t.closed_at or datetime.now(timezone.utc))
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id": row.id}
+
+
+@app.delete("/api/challenge/trades/{trade_id}")
+def challenge_delete_trade(trade_id: int, db: Session = Depends(get_db)):
+    row = db.get(ChallengeTrade, trade_id)
+    if row is None:
+        raise HTTPException(404, "No such trade")
+    db.delete(row); db.commit()
+    return {"deleted": trade_id}
+
+
 @app.get("/api/quotes")
 async def live_quotes(symbols: str = ""):
     """Live bid/ask for the dashboard (MT5 only, read-only). symbols = comma separated, max 40."""

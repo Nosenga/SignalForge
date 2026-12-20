@@ -31,6 +31,9 @@ class HubApiTests(unittest.TestCase):
         self.state = Path(_testenv.TMP_DIR) / "hub_state.json"
         self.patch = mock.patch.object(hub_api, "STATE_FILE", self.state)
         self.patch.start()
+        # settings may already be loaded by an earlier test module, so set the key directly too
+        self.key_patch = mock.patch.object(hub_api.settings, "forge_hub_key", "test-hub-key")
+        self.key_patch.start()
         if self.state.exists():
             self.state.unlink()
         self.client = TestClient(main.app)
@@ -41,6 +44,7 @@ class HubApiTests(unittest.TestCase):
 
     def tearDown(self):
         self.patch.stop()
+        self.key_patch.stop()
 
     def test_key_required(self):
         self.assertEqual(self.client.get("/api/hub/status").status_code, 403)

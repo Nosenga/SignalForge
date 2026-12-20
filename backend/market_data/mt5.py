@@ -120,7 +120,9 @@ class MT5Provider(MarketDataProvider):
             return {"balance": float(acc.balance), "currency": acc.currency,
                     "tick_value": float(info.trade_tick_value), "tick_size": float(info.trade_tick_size),
                     "vol_min": float(info.volume_min), "vol_step": float(info.volume_step),
-                    "vol_max": float(info.volume_max)}
+                    "vol_max": float(info.volume_max), "contract_size": float(info.trade_contract_size),
+                    "currency_profit": info.currency_profit, "currency_base": info.currency_base,
+                    "price": float(info.bid or info.last or 0)}
 
     # ------------------------------------------------------------------ live quotes
     def quotes(self, symbols) -> dict:

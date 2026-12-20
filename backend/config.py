@@ -44,6 +44,23 @@ class Settings(BaseSettings):
     account_balance: float = 0.0             # 0 = read the balance from the open MT5 terminal
     backfill_days: int = 21                  # default look-back for the "past signals" view
 
+    # --- Prop-firm challenge mode (challenge.py, display only, never trades) --------------------
+    # Lot size for the challenge account on every open signal, and a tracker for the target and the
+    # daily / max loss limits, from the closed trades you log on the Challenge page. Check your firm's
+    # own rules: when the day resets and whether the daily limit counts from the day's start balance.
+    challenge_mode: bool = False
+    challenge_name: str = "Equity Edge $2,500"
+    challenge_balance: float = 2500.0          # starting balance of the challenge account
+    challenge_currency: str = "USD"
+    challenge_risk_percent: float = 0.5        # risk per trade, % of the starting balance
+    challenge_target_percent: float = 8.0      # profit target
+    challenge_daily_loss_percent: float = 3.0  # max loss in one day
+    challenge_max_loss_percent: float = 5.0    # max total loss (static, from the starting balance)
+    challenge_daily_basis: str = "day_start"   # day_start = 3% of the balance at the start of the day | initial
+    challenge_leverage: float = 30.0           # 1:30, for the margin estimate
+    challenge_day_reset_utc_hour: int = 22     # the firm's "day" starts at this UTC hour (22 = midnight SAST)
+    challenge_start: str = ""                  # YYYY-MM-DD: ignore logged trades before this date (new attempt)
+
     # --- Risk / filters (chosen from a backtest on Twelve Data history, see SIGNALS.md) ---
     sl_atr_mult: float = 2.5                 # EMA setups: stop = 2.5 x ATR14 (was 1.5, too tight)
     risk_reward: float = 2.0                 # TP = 2 x stop distance

@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/tradeforge-theme.css">
 <link rel="stylesheet" href="/static/cryptoforge-candles.css">
-<link rel="stylesheet" href="/static/life.css?v=10">
+<link rel="stylesheet" href="/static/life.css?v=11">
 <style>
   /* SignalForge-specific layout on top of the TradeForge theme */
   .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
@@ -170,6 +170,7 @@
   <a href="#market" data-page="market">Market</a>
   <a href="#signals" data-page="signals">All signals</a>
   <a href="#results" data-page="results">Results</a>
+  <a href="#challenge" data-page="challenge" id="navChallenge" hidden>🏆 Challenge</a>
   <a href="#status" data-page="status">Status &amp; settings</a>
 </div></nav>
 <div class="scan-sweep" id="scanSweep" aria-hidden="true"></div>
@@ -188,6 +189,7 @@
         <div><span class="stat-value" id="statNext">–</span><span class="next-sub" id="nextIn"></span></div></div></div>
   </div>
   <div class="clocks" id="clocks"></div>
+  <a class="ch-strip" id="chStrip" href="#challenge" hidden></a>
   <div id="marketBanner"></div>
   <!-- Trade now -->
   <section class="section">
@@ -319,6 +321,42 @@
   </section>
   </div>
 
+  <div class="page" data-page="challenge">
+    <section class="section glass">
+      <div class="ch-head">
+        <div><h1 class="page-title" style="margin:0"><span id="chName">Challenge</span></h1>
+          <div class="subtitle" id="chSub">Loading…</div></div>
+        <span class="ch-status" id="chStatus">–</span>
+      </div>
+      <div class="meters">
+        <div class="glass meter"><div class="m-top"><span>Profit target</span><span id="chTargetPct">–</span></div>
+          <span class="m-big" id="chProfit">–</span><div class="bar goal"><i id="chGoalBar"></i></div><span class="m-sub" id="chGoalSub">–</span></div>
+        <div class="glass meter"><div class="m-top"><span>Today's loss room</span><span id="chDayPct">–</span></div>
+          <span class="m-big" id="chDayRoom">–</span><div class="bar risk" id="chDayBarWrap"><i id="chDayBar"></i></div><span class="m-sub" id="chDaySub">–</span></div>
+        <div class="glass meter"><div class="m-top"><span>Max loss room</span><span id="chMaxPct">–</span></div>
+          <span class="m-big" id="chMaxRoom">–</span><div class="bar risk" id="chMaxBarWrap"><i id="chMaxBar"></i></div><span class="m-sub" id="chMaxSub">–</span></div>
+      </div>
+      <div id="chAlert"></div>
+    </section>
+    <section class="section glass">
+      <div class="section-head"><h2 class="section-title">Log a closed trade <span class="section-sub">enter what your challenge account shows after you close a trade</span></h2></div>
+      <div class="ch-form">
+        <input class="input" id="chPnl" type="number" step="0.01" placeholder="P/L in $ e.g. -12.50" style="width:11rem">
+        <input class="input" id="chSym" placeholder="Symbol (optional)" style="width:9rem">
+        <input class="input" id="chNote" placeholder="Note (optional)" style="width:14rem">
+        <button class="btn btn-primary btn-sm" id="chAdd">Log trade</button>
+        <span class="ch-quick" id="chQuick"></span>
+      </div>
+      <div class="table-wrap" style="margin-top:1rem"><table class="table">
+        <thead><tr><th>Closed</th><th>Symbol</th><th class="num">P/L</th><th class="num">Balance after</th><th class="hide-sm">Note</th><th></th></tr></thead>
+        <tbody id="chJournal"></tbody></table></div>
+    </section>
+    <section class="section glass">
+      <div class="section-head"><h2 class="section-title">Rules used here</h2></div>
+      <div class="ch-rules" id="chRules"></div>
+    </section>
+  </div>
+
   <div class="page" data-page="status">
   <div class="header-row">
     <div>
@@ -369,7 +407,7 @@
   </div>
 </footer>
 
-<script src="/static/life.js?v=9"></script>
+<script src="/static/life.js?v=11"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const toDate = (s) => new Date(s.endsWith('Z') || /[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z');
@@ -662,6 +700,7 @@ function tradeCard(s) {
         : levelRow('TP', s.tp_price, s.entry_price, 'text-green')}
     </div>
     ${held ? '' : liveRow(s)}
+    ${held ? '' : challengeLine(s)}
     ${plan}
     ${s.why ? `<div class="why">💡 ${esc(s.why)}${s.why_source && s.why_source !== 'rules' ? ` <span class="meta">(AI note, explains only)</span>` : ''}</div>` : ''}
     ${s.news_note ? `<div class="note ${/held|care|unavailable/.test(s.news_note) ? 'warn' : ''}">📰 ${esc(s.news_note)}</div>` : ''}
@@ -1032,8 +1071,96 @@ $('watchBox').open = localStorage.getItem('sf_watch_open') === '1';
 $('watchBox').addEventListener('toggle', () => localStorage.setItem('sf_watch_open', $('watchBox').open ? '1' : '0'));
 $('mktFilter').addEventListener('input', () => { if (lastResults) renderMarket(lastResults); });
 
+// ------------------------------------------------------------------ prop-firm challenge mode (display only)
+let ch = null;
+const money = (v, c) => (v < 0 ? '−' : '') + (c === 'USD' || !c ? '$' : c + ' ') + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function challengeLine(s) {
+  if (!ch || !ch.enabled) return '';
+  const l = (ch.lots || {})[s.id];
+  if (!l) return '';
+  if (l.lot == null) return `<div class="ch-line">🏆 Challenge lot: <span class="text-3">can't work it out (${esc(l.why || 'no MT5 data')})</span></div>`;
+  const room = Math.min(ch.today.room, ch.total.room);
+  const cls = ch.status !== 'ACTIVE' || l.risk_money > room ? 'bad' : l.over_risk || l.risk_money > room * 0.5 ? 'warn' : '';
+  const warn = ch.status === 'FAILED' ? ' · ⛔ challenge failed by your log'
+    : ch.status === 'PASSED' ? ' · ✅ target reached, no need to risk it'
+    : l.risk_money > room ? ` · ⚠ could break ${room === ch.today.room ? "today's " + ch.daily_loss_percent + '%' : 'the ' + ch.max_loss_percent + '% max'} limit (room ${money(room)})`
+    : l.over_risk ? ` · ⚠ even the minimum lot risks more than ${ch.risk_percent}%` : '';
+  return `<div class="ch-line ${cls}">🏆 Challenge: <b>lot ${l.lot}</b> · risks ${money(l.risk_money)}${l.margin != null ? ` · margin ${money(l.margin)} at 1:${ch.leverage}` : ''}${warn}</div>`;
+}
+function renderChallenge() {
+  $('navChallenge').hidden = !ch || !ch.enabled;
+  if (!ch || !ch.enabled) { $('chStrip').hidden = true; return; }
+  const C = ch.currency, pct = (v) => (v * 100).toFixed(0) + '%';
+  // strip on Trade now
+  const strip = $('chStrip'); strip.hidden = false;
+  strip.className = 'ch-strip ' + (ch.status === 'FAILED' || !ch.can_trade ? 'bad' : ch.status === 'PASSED' ? 'good' : '');
+  strip.innerHTML = `<span class="ch-title">🏆 ${esc(ch.name)}</span><span>Balance <b>${money(ch.current_balance, C)}</b></span>
+    <span>Target <b>${pct(ch.progress)}</b> (${money(ch.to_target, C)} to go)</span><span>Today's room <b>${money(ch.today.room, C)}</b></span>
+    <span><b>${ch.trades_left_today}</b> losing trades left today at ${money(ch.risk_money, C)}</span><span class="text-3">${ch.status === 'ACTIVE' ? '' : ch.status}</span>`;
+  // page
+  $('chName').textContent = '🏆 ' + ch.name;
+  $('chSub').textContent = `Started ${money(ch.balance, C)} · risk ${ch.risk_percent}% (${money(ch.risk_money, C)}) a trade · 1:${ch.leverage} · ${ch.trades} trade${ch.trades === 1 ? '' : 's'} logged, ${ch.wins} won`;
+  const st = $('chStatus'); st.textContent = ch.status; st.className = 'ch-status ' + ch.status;
+  SFLife.countUp($('chProfit'), ch.profit, {decimals: 2, sign: true, colour: true, bump: false});
+  $('chTargetPct').textContent = `${pct(ch.progress)} of ${ch.target_percent}%`;
+  $('chGoalSub').textContent = ch.status === 'PASSED' ? 'Target reached 🎉 stop and check the firm\'s other rules (min. days etc.)' : `${money(ch.to_target, C)} to go to ${money(ch.balance + ch.target_money, C)}`;
+  const setBar = (wrapId, barId, used) => { const w = $(wrapId); if (w) { w.classList.toggle('warn', used >= .5 && used < .8); w.classList.toggle('danger', used >= .8); }
+    requestAnimationFrame(() => { $(barId).style.width = Math.min(100, used * 100) + '%'; }); };
+  requestAnimationFrame(() => { $('chGoalBar').style.width = Math.min(100, ch.progress * 100) + '%'; });
+  SFLife.countUp($('chDayRoom'), ch.today.room, {decimals: 2, colour: false, unit: '', bump: false});
+  $('chDayPct').textContent = `${pct(ch.today.used)} used`;
+  const resetIn = (toDate(ch.today.resets_at) - Date.now()) / 1000;
+  $('chDaySub').textContent = `Limit ${money(ch.today.limit, C)} (${ch.daily_loss_percent}%) · today ${money(ch.today.pnl, C)} · resets in ${SFLife.fmtLeft(resetIn)}`;
+  setBar('chDayBarWrap', 'chDayBar', ch.today.used);
+  SFLife.countUp($('chMaxRoom'), ch.total.room, {decimals: 2, colour: false, unit: '', bump: false});
+  $('chMaxPct').textContent = `${pct(ch.total.used)} used`;
+  $('chMaxSub').textContent = `Never below ${money(ch.total.floor, C)} (${ch.max_loss_percent}% of ${money(ch.balance, C)})`;
+  setBar('chMaxBarWrap', 'chMaxBar', ch.total.used);
+  const room = Math.min(ch.today.room, ch.total.room);
+  $('chAlert').innerHTML = ch.status === 'FAILED' ? `<div class="ch-alert bad">⛔ ${esc(ch.breached)}. Check your firm's dashboard; if it agrees, this attempt is over. Set CHALLENGE_START for the next one.</div>`
+    : ch.status === 'PASSED' ? `<div class="ch-alert good">🎉 Profit target reached by your log. Don't add risk now; check the firm's dashboard and any minimum trading days.</div>`
+    : room < ch.risk_money ? `<div class="ch-alert bad">⛔ No room for another ${money(ch.risk_money, C)} loss ${room === ch.today.room ? 'today' : 'at all'}: one more full stop could break the rule. Stop for ${room === ch.today.room ? 'today' : 'now'}.</div>`
+    : ch.trades_left_today <= 2 ? `<div class="ch-alert warn">⚠ Only ${ch.trades_left_today} more losing trade${ch.trades_left_today === 1 ? '' : 's'} at ${money(ch.risk_money, C)} before today's ${ch.daily_loss_percent}% limit.</div>` : '';
+  $('chQuick').innerHTML = [['+2R', 2], ['+1R', 1], ['BE', 0], ['−1R', -1]].map(([l, k]) =>
+    `<button class="btn btn-ghost btn-sm" data-v="${(k * ch.risk_money).toFixed(2)}" title="${money(k * ch.risk_money, C)}">${l}</button>`).join('');
+  let bal = ch.balance; const asc = [...ch.journal].reverse().map(t => (bal += t.pnl, {...t, after: bal})).reverse();
+  $('chJournal').innerHTML = asc.length ? asc.map((t, i) => `<tr class="row-in" style="--d:${Math.min(i, 15) * 0.03}s"><td>${fmtTime(t.closed_at)}</td><td class="mono">${esc(t.symbol || '–')}</td>
+    <td class="num mono ${t.pnl > 0 ? 'text-green' : t.pnl < 0 ? 'text-red' : ''}">${money(t.pnl, C)}</td><td class="num mono">${money(t.after, C)}</td>
+    <td class="hide-sm text-3">${esc(t.note || '')}</td><td><button class="ch-del" data-id="${t.id}" title="Remove this entry">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">No trades logged yet. After you close a trade on the challenge account, enter its P/L above.</td></tr>';
+  $('chRules').innerHTML = `<b>Target</b> +${ch.target_percent}% = ${money(ch.target_money, C)} · <b>Daily loss</b> ${ch.daily_loss_percent}% of ${ch.daily_basis === 'day_start' ? "the day's starting balance" : 'the starting balance'}, day starts ${String(ch.day_reset_utc_hour).padStart(2, '0')}:00 UTC ·
+    <b>Max loss</b> ${ch.max_loss_percent}% = never below ${money(ch.total.floor, C)} · <b>Risk</b> ${ch.risk_percent}% = ${money(ch.risk_money, C)} a trade · <b>Leverage</b> 1:${ch.leverage}.<br>
+    Balance here = start + the trades you log, so open (floating) losses aren't counted: your firm counts them, so its dashboard is the final word.
+    Lot sizes use HFM's contract sizes from your MT5 terminal; check one lot size on the challenge platform once. Change any of this in backend/.env (CHALLENGE_*). Display only: SignalForge never places trades.`;
+}
+async function loadChallenge() {
+  try { ch = await api('/api/challenge'); renderChallenge(); if (signalRows.length) renderTradeNow(signalRows); }
+  catch (e) { /* optional */ }
+}
+$('chQuick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('chPnl').value = b.dataset.v; $('chPnl').focus(); } });
+$('chAdd').onclick = async () => {
+  const pnl = parseFloat($('chPnl').value);
+  if (isNaN(pnl)) { toast('Enter the P/L in dollars, e.g. -12.50 or 25', 'warning'); return; }
+  const btn = $('chAdd');
+  try {
+    await api('/api/challenge/trades', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({pnl, symbol: $('chSym').value || null, note: $('chNote').value || null})});
+    $('chPnl').value = ''; $('chNote').value = '';
+    btn.classList.add('is-ok'); setTimeout(() => btn.classList.remove('is-ok'), 1200);
+    if (pnl > 0) SFLife.burst($('chProfit'), true); else if (pnl < 0) SFLife.tile($('chDayRoom'), 'loss');
+    toast(`Logged ${money(pnl, ch && ch.currency)}`, pnl >= 0 ? 'success' : 'info');
+    await loadChallenge();
+  } catch (e) { toast(e.message, 'error'); }
+};
+$('chJournal').addEventListener('click', async (e) => {
+  const b = e.target.closest('.ch-del'); if (!b) return;
+  if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Remove?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = '✕'; }, 3000); return; }
+  try { await api('/api/challenge/trades/' + b.dataset.id, {method: 'DELETE'}); toast('Entry removed', 'info'); await loadChallenge(); }
+  catch (err) { toast(err.message, 'error'); }
+});
+
 // ------------------------------------------------------------------ pages
-const PAGES = ['trade', 'market', 'signals', 'results', 'status'];
+const PAGES = ['trade', 'market', 'signals', 'results', 'challenge', 'status'];
 function showPage() {
   const name = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'trade';
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
@@ -1067,9 +1194,9 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('mouseleave', () => document.querySelectorAll('.tcard.tilt').forEach(x => { x.classList.remove('tilt'); x.style.transform = ''; }));
 showPage();
-loadStatus(); loadSignals(); loadStats();
+loadStatus(); loadSignals(); loadStats(); loadChallenge();
 SFLife.pollQuotes(quoteSymbols, () => { paintLiveRows(); paintMarketQuotes(); paintRowR(); if (lastStatus) renderHealth(lastStatus); });
-setInterval(() => { loadStatus(); loadSignals(); loadStats(); }, 60000);
+setInterval(() => { loadStatus(); loadSignals(); loadStats(); loadChallenge(); }, 60000);
 </script>
 <script src="/static/cryptoforge-candles.js"></script>
 </body>

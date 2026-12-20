@@ -270,3 +270,49 @@
 .bento::before { content:""; position:absolute; inset:0; background:radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(124,92,255,.12), transparent 60%);
   opacity:0; transition:opacity .3s; pointer-events:none; }
 .bento:hover::before { opacity:1; }
+
+/* ---------------- Challenge mode ---------------- */
+.ch-strip { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1.2rem; padding:.6rem 1rem; border-radius:10px; margin-top:1rem;
+  background:linear-gradient(90deg, rgba(59,130,246,.10), rgba(168,85,247,.10)); border:1px solid rgba(124,92,255,.35);
+  color:var(--text-2); font-size:.8rem; text-decoration:none; transition:transform .2s, box-shadow .2s; }
+.ch-strip:hover { transform:translateY(-2px); box-shadow:0 0 22px rgba(124,92,255,.25); color:var(--text-2); }
+.ch-strip b { color:var(--text); font-family:var(--font-mono); }
+.ch-strip .ch-title { font-weight:800; color:var(--text); }
+.ch-strip.bad { border-color:rgba(255,61,87,.55); background:rgba(255,61,87,.08); }
+.ch-strip.good { border-color:rgba(0,230,118,.55); background:rgba(0,230,118,.08); }
+.ch-head { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+.ch-status { font-weight:800; letter-spacing:.06em; font-size:.8rem; padding:.3rem .8rem; border-radius:9999px; }
+.ch-status.ACTIVE { color:#fff; background:linear-gradient(90deg, var(--blue), #a855f7); animation:sfGlow 2s ease-in-out infinite; }
+.ch-status.PASSED { color:#0b0b0c; background:var(--green); box-shadow:0 0 18px rgba(0,230,118,.6); }
+.ch-status.FAILED { color:#fff; background:var(--red); }
+.meters { display:grid; gap:1rem; grid-template-columns:1fr; }
+@media (min-width:900px) { .meters { grid-template-columns:repeat(3, 1fr); } }
+.meter { padding:1rem 1.1rem; display:flex; flex-direction:column; gap:.5rem; }
+.meter .m-top { display:flex; justify-content:space-between; align-items:baseline; color:var(--text-3); font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; }
+.meter .m-big { font-family:var(--font-mono); font-size:1.6rem; font-weight:800; color:var(--text); }
+.meter .m-sub { color:var(--text-3); font-size:.76rem; }
+.bar { position:relative; height:12px; border-radius:9999px; background:rgba(31,31,46,.9); overflow:hidden; }
+.bar > i { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:9999px; transition:width 1.2s cubic-bezier(.2,.8,.2,1); }
+.bar.goal > i { background:linear-gradient(90deg, var(--blue), #a855f7, var(--green)); box-shadow:0 0 12px rgba(124,92,255,.6); }
+.bar.goal > i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  background-size:200% 100%; animation:sfBarFlow 2.2s linear infinite; }
+@keyframes sfBarFlow { from { background-position:200% 0; } to { background-position:-200% 0; } }
+.bar.risk > i { background:var(--green); }
+.bar.risk.warn > i { background:var(--yellow); }
+.bar.risk.danger > i { background:var(--red); animation:sfBreath 1.2s ease-in-out infinite; }
+.ch-alert { margin-top:1rem; padding:.7rem 1rem; border-radius:8px; font-size:.84rem; display:flex; gap:.5rem; align-items:center; }
+.ch-alert.bad { background:rgba(255,61,87,.1); border:1px solid rgba(255,61,87,.45); color:var(--red); animation:sfLossTile .6s ease-out; }
+.ch-alert.good { background:rgba(0,230,118,.1); border:1px solid rgba(0,230,118,.45); color:var(--green); }
+.ch-alert.warn { background:rgba(251,191,36,.08); border:1px solid rgba(251,191,36,.4); color:var(--yellow); }
+.ch-form { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.ch-form .input { width:auto; min-width:0; }
+.ch-quick { display:flex; gap:.35rem; flex-wrap:wrap; }
+.ch-quick button { font-family:var(--font-mono); }
+.ch-del { background:none; border:1px solid rgba(31,31,46,.9); color:var(--text-3); border-radius:6px; padding:.1rem .45rem; cursor:pointer; font-size:.72rem; }
+.ch-del:hover, .ch-del.sure { color:var(--red); border-color:var(--red); }
+.ch-line { font-size:.76rem; color:var(--text-2); background:rgba(124,92,255,.08); border:1px solid rgba(124,92,255,.25); border-radius:6px; padding:.4rem .6rem; }
+.ch-line b { color:var(--text); font-family:var(--font-mono); }
+.ch-line.warn { border-color:rgba(251,191,36,.5); background:rgba(251,191,36,.08); }
+.ch-line.bad { border-color:rgba(255,61,87,.55); background:rgba(255,61,87,.08); }
+.ch-rules { color:var(--text-3); font-size:.76rem; line-height:1.6; }
+.ch-rules b { color:var(--text-2); }

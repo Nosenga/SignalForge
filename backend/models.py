@@ -122,3 +122,14 @@ class Signal(Base):
     @property
     def strategy_name(self) -> str:
         return self.strategy.name if self.strategy else ""
+
+
+class ChallengeTrade(Base):
+    """A closed trade on the prop-firm challenge account, logged by hand (challenge mode)."""
+    __tablename__ = "challenge_trades"
+    id = Column(Integer, primary_key=True)
+    closed_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    pnl = Column(Float, nullable=False)          # profit (+) or loss (-) in the challenge currency, after costs
+    symbol = Column(String, nullable=True)
+    signal_id = Column(Integer, nullable=True)
+    note = Column(String, nullable=True)

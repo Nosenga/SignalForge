@@ -7,3 +7,5 @@ __pycache__/
 *.db
 research_data/
 .vscode/
+**/.env.*
+!**/.env.example

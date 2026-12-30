@@ -113,6 +113,14 @@ def interval_seconds(interval: str) -> int:
         raise ProviderError(f"Unsupported interval {interval}")
 
 
+CRYPTO = {"BTCUSD", "ETHUSD", "LTCUSD", "XRPUSD", "SOLUSD"}
+
+
+def is_crypto(symbol: str) -> bool:
+    """Crypto trades through the weekend, so its weekend candles are real and must be kept."""
+    return symbol in CRYPTO
+
+
 def is_weekend_bar(t: datetime) -> bool:
     """Forex/gold is closed from Friday ~21:00 UTC to Sunday ~21:00 UTC."""
     wd, h = t.weekday(), t.hour

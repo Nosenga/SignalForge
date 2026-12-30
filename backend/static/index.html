@@ -694,8 +694,9 @@ function tradeCard(s) {
     ${held ? '<div class="held-tag">⏸ Held back for news: do not enter</div>' : ''}
     <div class="levels">
       ${levelRow('Entry', s.entry_price, s.entry_price)}
-      ${levelRow('SL', s.sl_price, s.entry_price, 'text-red')}
-      ${(s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => levelRow(t.name, t.price, s.entry_price, 'text-green')).join('')
+      ${s.exit_rule ? `<div class="plan">No stop and no target in this rule. <b>Exit:</b> ${esc(s.exit_rule)}.<br><span class="meta">Reference ${s.sl_price} (2.5 ATR) only sets the lot size and counts R; it is not a stop.</span></div>`
+      : levelRow('SL', s.sl_price, s.entry_price, 'text-red')}
+      ${s.exit_rule ? '' : (s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => levelRow(t.name, t.price, s.entry_price, 'text-green')).join('')
         : s.tp1_price != null ? levelRow('TP1', s.tp1_price, s.entry_price, 'text-green') + levelRow('TP2', s.tp_price, s.entry_price, 'text-green')
         : levelRow('TP', s.tp_price, s.entry_price, 'text-green')}
     </div>
@@ -793,8 +794,8 @@ function renderSignals(rows, opts = {}) {
   $('signals').innerHTML = rows.length ? rows.map(s => `<tr class="sig-row ${stCls(s.status)} ${openRows.has(s.id) ? 'open' : ''}" data-id="${s.id}">
       <td><span class="caret">▶</span></td>
       <td>${fmtTime(s.timestamp)}</td><td class="mono">${esc(s.symbol)} <span class="tf">${esc(tfOf(s))}</span> ${watchBadge(s)}</td><td>${sideBadge(s.side)}</td>
-      <td class="num">${s.entry_price}</td><td class="num text-red">${s.sl_price}</td>
-      <td class="num text-green">${(s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => `${t.name} ${t.price}`).join('<br>') : `${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}`}</td>
+      <td class="num">${s.entry_price}</td><td class="num text-red">${s.exit_rule ? '<span class="meta" title="No stop in this rule">none</span>' : s.sl_price}</td>
+      <td class="num text-green">${s.exit_rule ? `<span class="meta" title="${esc(s.exit_rule)}">rule exit</span>` : (s.tp_levels && s.tp_levels.length) ? s.tp_levels.map(t => `${t.name} ${t.price}`).join('<br>') : `${s.tp1_price != null ? `TP1 ${s.tp1_price}<br>TP2 ` : ''}${s.tp_price}`}</td>
       <td class="hide-sm">${esc(setupName(s.strategy_name))}</td><td class="hide-sm">${verdictBadge(s)}</td>
       <td>${statusBadge(s)}${s.status === 'PENDING' ? `<span class="row-r" data-sym="${esc(s.symbol)}" data-side="${esc(s.side)}" data-entry="${s.entry_price}" data-sl="${s.sl_price}" title="Running result at the live MT5 price"></span>` : ''}</td>
     </tr>${openRows.has(s.id) ? detailRow(s) : ''}`).join('')

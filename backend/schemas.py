@@ -41,6 +41,7 @@ class SignalOut(BaseModel):
     tp1_hit: bool = False
     watch_only: bool = False
     tp_levels: Optional[list] = None
+    exit_rule: Optional[str] = None
     sizing: Optional[dict] = None
     verdict_score: Optional[int] = None
     verdict_factors: Optional[list] = None

@@ -55,6 +55,11 @@ class Signal(Base):
         return self._payload().get("tps")
 
     @property
+    def exit_rule(self):
+        """No-stop setups (SMA50_Trend): how the trade is closed, in words. The stored SL is a reference only."""
+        return self._payload().get("exit_rule")
+
+    @property
     def sizing(self):
         """Suggested lot: {lot, risk_money, risk_pct, currency, balance, over_risk}."""
         return self._payload().get("sizing")

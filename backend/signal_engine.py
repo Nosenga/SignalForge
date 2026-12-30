@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from config import settings
 from market_data import ProviderError, SYMBOLS, INTERVALS, build_provider, closed_candles, drop_weekend, interval_seconds
+from market_data.base import is_crypto
 from models import Signal, Strategy
 from strategies import ema_trend, extra, smc
 from positioning import positioning
@@ -147,7 +148,7 @@ class SignalEngine:
             try:
                 raw = p.get_candles(symbol, interval, ema_trend.FETCH_BARS)
                 candles = closed_candles(raw, interval, now)
-                if settings.skip_weekend_bars:
+                if settings.skip_weekend_bars and not is_crypto(symbol):     # crypto trades all weekend
                     candles = drop_weekend(candles)
                 self._cache[(symbol, interval)] = {"provider": p.name, "candles": candles, "fetched_at": now}
                 return p.name, candles, False
@@ -203,7 +204,7 @@ class SignalEngine:
         return ema_trend.trend_lookup(htf_candles, interval_seconds(self.htf))
 
     def _htf_ok(self, trend_at, ev, bar_close: datetime) -> bool:
-        if trend_at is None:
+        if trend_at is None or ev.setup in extra.NO_HTF_FILTER:
             return True
         return trend_at(bar_close) == ("up" if ev.side == "BUY" else "down")
 
@@ -297,7 +298,11 @@ class SignalEngine:
             if t.get("watch_only") and not (settings.watch_telegram if t.get("listed_watch", True)
                                             else settings.watch_all_telegram):
                 continue
-            if t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
+            if t.get("exit_rule"):              # "close it now": an instruction, sent even without results
+                notifier.send(notifier.result_message(
+                    t["symbol"], t["timeframe"], t["strategy"], t["side"],
+                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")))
+            elif t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
                 notifier.send(notifier.tp1_message(t["symbol"], t["timeframe"], t["strategy"], t["side"],
                                                    t["entry"], t["exit"], t.get("fraction", 0.5)))
             elif settings.telegram_notify_results:
@@ -326,6 +331,11 @@ class SignalEngine:
             opened = sig.timestamp if sig.timestamp.tzinfo else sig.timestamp.replace(tzinfo=timezone.utc)
             after = [c for c in cached["candles"] if c.time >= opened]
             if not after:
+                continue
+            if payload.get("exit_rule"):
+                upd = self._track_exit_rule(sig, payload, cached["candles"], opened, step, interval)
+                if upd:
+                    updates.append(upd)
                 continue
             tp1, frac = payload.get("tp1"), payload.get("scale_out_fraction", settings.scale_out_fraction)
             out = exits.score(after, sig.side, sig.entry_price, sig.sl_price, sig.tp_price, tp1, frac,
@@ -357,6 +367,32 @@ class SignalEngine:
         if updates or db.dirty:
             db.commit()
         return updates
+
+    def _track_exit_rule(self, sig, payload, candles, opened, step, interval) -> Optional[dict]:
+        """No-stop setups (SMA50_Trend): close at the next open after a daily close at or below the average.
+        The result is counted at that exit candle's close (the closest price known when the rule fires),
+        in R of the reference stop distance. WIN if above the entry after the move, else LOSS."""
+        k = next((j for j, c in enumerate(candles) if c.time >= opened), None)
+        if k is None:
+            return None
+        j = extra.sma_exit(candles, k - 1)
+        if j is None:
+            return None
+        exit_price = candles[j].close
+        risk = abs(sig.entry_price - sig.sl_price) or 1e-12
+        sign = 1 if sig.side == "BUY" else -1
+        r = round(sign * (exit_price - sig.entry_price) / risk, 2)
+        result = "WIN" if r > 0 else "LOSS"
+        closed = candles[j].time + step
+        detail = payload["exit_rule"]
+        payload["result"] = {"status": result, "exit": exit_price, "r": r, "at": closed.isoformat(), "detail": detail}
+        sig.raw_payload, sig.status, sig.closed_at = json.dumps(payload), result, closed
+        log.info("Signal %s %s %s: exit rule fired, %s (%+.2fR)", sig.id, sig.symbol, interval, result, r)
+        return {"id": sig.id, "symbol": sig.symbol, "interval": interval,
+                "timeframe": ema_trend.TF_NAMES.get(interval, interval), "strategy": sig.strategy_name,
+                "side": sig.side, "entry": sig.entry_price, "watch_only": bool(payload.get("watch_only")),
+                "listed_watch": bool(payload.get("listed_watch", True)), "result": result, "exit": exit_price,
+                "r": r, "detail": "EXIT NOW: " + detail, "exit_rule": True}
 
     def retire_unscanned(self, db: Session, now: Optional[datetime] = None) -> int:
         """Close open engine signals for a symbol or timeframe that is no longer scanned (e.g. EURUSD after it
@@ -590,7 +626,13 @@ class SignalEngine:
         timeframe = ema_trend.TF_NAMES.get(interval, interval)
         watch = self.is_watch(name, symbol)
         digits = SYMBOLS[symbol]["digits"]
-        tps = sizing.tp_ladder(ev.side, ev.entry, ev.sl, digits, sizing.parse_levels(settings.tp_r_levels))
+        exit_rule = extra.EXIT_RULE.get(ev.setup)
+        if exit_rule:                       # no target in the rule: no ladder
+            tps = []
+        elif ev.setup == "ny_sweep":        # its own 1.5R target
+            tps = [{"name": "TP", "r": extra.NY_RR, "price": ev.tp}]
+        else:
+            tps = sizing.tp_ladder(ev.side, ev.entry, ev.sl, digits, sizing.parse_levels(settings.tp_r_levels))
         size = self._size(symbol, abs(ev.entry - ev.sl))
         news_ctx = news.calendar.check(symbol, bar_close)
         held = news_ctx["hold"]
@@ -623,6 +665,7 @@ class SignalEngine:
                 "why": why["why"], "why_caution": why["caution"], "why_source": why["source"],
                 **({"watch_only": True, "listed_watch": self._listed_watch(name, symbol)} if watch else {}),
                 "tps": tps, **({"sizing": size} if size else {}),
+                **({"exit_rule": exit_rule} if exit_rule else {}),
             }, **scale)),
         )
         db.add(sig)
@@ -636,6 +679,7 @@ class SignalEngine:
             "tp1": scale.get("tp1"), "fraction": settings.scale_out_fraction,
             "why": why["why"], "caution": why["caution"], "why_source": why["source"],
             "news_note": news_ctx["note"], "held": held, "watch_only": watch, "tps": tps, "size": size,
+            "exit_rule": exit_rule or "",
             "listed_watch": watch and self._listed_watch(name, symbol),
         }
         self._new_alerts.append(alert)
@@ -713,8 +757,17 @@ class SignalEngine:
                                 continue
                             tp1 = (exits.tp1_price(ev.side, ev.entry, ev.sl, digits)
                                    if exits.applies(symbol, interval) else None)
-                            if tp1 is None:
+                            if ev.setup in extra.EXIT_RULE:
+                                j = extra.sma_exit(candles, i)
+                                rr = None if j is None else round(
+                                    (candles[j].close - ev.entry) / (abs(ev.entry - ev.sl) or 1e-12)
+                                    * (1 if ev.side == "BUY" else -1), 2)
+                                out = {"result": "OPEN" if j is None else ("WIN" if rr > 0 else "LOSS"), "r": rr or 0.0,
+                                       "closed_time": None if j is None else candles[j].time}
+                            elif tp1 is None:
                                 out = ema_trend.outcome(candles, i, ev)
+                                if out["result"] == "WIN":      # setups with their own target (NY_Sweep 1.5R)
+                                    out["r"] = round(abs(ev.tp - ev.entry) / (abs(ev.entry - ev.sl) or 1e-12), 2)
                             else:
                                 sc = exits.score(candles[i + 1:], ev.side, ev.entry, ev.sl, ev.tp, tp1,
                                                  settings.scale_out_fraction)

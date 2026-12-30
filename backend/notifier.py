@@ -93,7 +93,7 @@ def _pct(fraction) -> str:
 def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: datetime, reason: str = "",
                    tp1=None, fraction: float = 0.5, why: str = "", caution: str = "", why_source: str = "",
                    news_note: str = "", held: bool = False, verdict: str = "", verdict_factors=None,
-                   ml: str = "", tps=None, size=None) -> str:
+                   ml: str = "", tps=None, size=None, exit_rule: str = "") -> str:
     icon = "⏸" if held else ("🟢" if side == "BUY" else "🔴")
     risk = abs(entry - sl)
     rr = abs(tp - entry) / risk if risk else 0
@@ -103,9 +103,18 @@ def signal_message(symbol, timeframe, strategy, side, entry, sl, tp, bar_close: 
     lines += [
         f"{icon} <b>{escape(side)} {escape(symbol)}</b> · {escape(timeframe)}",
         f"<code>Entry {entry}</code>",
-        f"<code>SL    {sl}</code>",
     ]
-    if tps:
+    if exit_rule:
+        lines += [
+            "<b>No stop, no target.</b> Exit: " + escape(exit_rule) + ".",
+            f"<code>Ref   {sl}</code>  reference only (sets the lot size and counts R), not a stop in the rule",
+            f"{escape(strategy)}",
+        ]
+    else:
+        lines.append(f"<code>SL    {sl}</code>")
+    if exit_rule:
+        pass
+    elif tps:
         for t in tps:
             tag = " (tracked target)" if abs(t["price"] - tp) < 1e-9 else ""
             lines.append(f"<code>{t['name']:<5} {t['price']}</code>  {t['r']:g}R{tag}")

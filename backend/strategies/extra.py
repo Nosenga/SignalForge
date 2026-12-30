@@ -25,6 +25,18 @@ exact mirror. Below H4 the live engine also needs the H4 trend to agree (HTF_FIL
                    the last 120 candles within the last 5 candles, then a fresh close above
                    the upper band, above EMA200. Stop SL_ATR_MULT x ATR14.
 
+  SMA50_Trend      (added 2026-12-29, D1 only, BUY only) Daily close crosses above its 50-day simple
+                   average: buy at the next open. NO stop and NO target in the rule: the trade is closed
+                   at the next open after a daily close at or below the average. The stored stop
+                   (2.5 x ATR14) is only a reference for the lot size and for counting R. From TradeForge
+                   Alpha reports/btc-trend.md (BTC; unproven here: the 50 days were chosen on 2025-26 data).
+  NY_Sweep         (added 2026-12-29, M5 only, ported from ScalpForge ny_sweep, NAS100) 09:30-11:00 New York:
+                   price spikes past yesterday's high/low (broker day, 17:00 NY) or the 04:00-09:30 pre-market
+                   high/low, then within 6 candles a candle closes back inside the level and past the extreme
+                   of the 5 candles before the spike: trade the reversal. Stop beyond the spike + 0.1 ATR14,
+                   target 1.5R. One trade per side per day. No H4 trend filter. ScalpForge walk-forward:
+                   +0.12R over 80 trades, 3 of 4 windows, not proven.
+
 Backtest: strategy_study.py (reports/strategy_study.md). Only setups that passed there are
 in ACTIVE_STRATEGIES; the rest show in the backfill view for comparison.
 """
@@ -47,8 +59,14 @@ SESSION_TRADE = (7, 12)         # UTC hours [start, end) in which a break counts
 RSI2_LOW = 10.0
 BB_N, BB_K, SQUEEZE_LOOKBACK, SQUEEZE_RECENT = 20, 2.0, 120, 5
 
-SETUPS = ("Donchian_Break", "SR_Retest", "Session_Break", "RSI2_Dip", "BB_Squeeze", "MA_Cross")
+SETUPS = ("Donchian_Break", "SR_Retest", "Session_Break", "RSI2_Dip", "BB_Squeeze", "MA_Cross", "SMA50_Trend",
+          "NY_Sweep")
 SESSION_INTERVALS = {"5min", "15min", "30min", "1h"}
+ONLY_ON = {"SMA50_Trend": {"1d"}, "NY_Sweep": {"5min"}}   # setups that exist on one timeframe only
+SMA_TREND_N = 50
+NY_LOOKBACK, NY_WAIT, NY_RR = 5, 6, 1.5
+NO_HTF_FILTER = {"ny_sweep"}        # setup keys (Evaluation.setup) that skip the H4 trend filter
+EXIT_RULE = {"sma50_trend": "Daily close at or below the 50-day average: close at the next open"}
 
 
 def strategy_name(setup: str, interval: str) -> str:
@@ -57,7 +75,8 @@ def strategy_name(setup: str, interval: str) -> str:
 
 
 def names_for(interval: str) -> List[str]:
-    return [strategy_name(s, interval) for s in SETUPS if s != "Session_Break" or interval in SESSION_INTERVALS]
+    return [strategy_name(s, interval) for s in SETUPS
+            if (s != "Session_Break" or interval in SESSION_INTERVALS) and interval in ONLY_ON.get(s, {interval})]
 
 
 # ------------------------------------------------------------------ helpers
@@ -104,6 +123,85 @@ def _make(candles, i, side, dist, setup, interval, digits, ind, reason) -> Evalu
 
 def _ready(ind, i) -> bool:
     return ind["ema200"][i] is not None and ind["atr"][i] is not None
+
+
+def sma(values: List[float], n: int) -> List[Optional[float]]:
+    out: List[Optional[float]] = [None] * len(values)
+    s = 0.0
+    for i, v in enumerate(values):
+        s += v
+        if i >= n:
+            s -= values[i - n]
+        if i >= n - 1:
+            out[i] = s / n
+    return out
+
+
+def sma_exit(candles: List[Candle], entry_index: int) -> Optional[int]:
+    """SMA50_Trend exit: index of the first candle after `entry_index` whose close is at or below its
+    50-candle simple average (the trade closes at the next open). None while the trade is still on."""
+    avg = sma([c.close for c in candles], SMA_TREND_N)
+    for j in range(entry_index + 1, len(candles)):
+        if avg[j] is not None and candles[j].close <= avg[j]:
+            return j
+    return None
+
+
+def _ny_sweep(candles: List[Candle], atr_vals) -> Dict[int, Tuple[str, float]]:
+    """ScalpForge's ny_sweep (levels both, window open, lookback 5, wait 6) on M5. {index: (side, stop distance)}."""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("America/New_York")
+    n = len(candles)
+    ny = [c.time.astimezone(tz) for c in candles]
+    mins = [t.hour * 60 + t.minute for t in ny]
+    date = [t.date() for t in ny]
+    bday = [(t + timedelta(hours=7)).date() for t in ny]
+    dh: Dict = {}
+    dl: Dict = {}
+    pre_h: Dict = {}
+    pre_l: Dict = {}
+    for i, c in enumerate(candles):
+        dh[bday[i]] = max(dh.get(bday[i], c.high), c.high)
+        dl[bday[i]] = min(dl.get(bday[i], c.low), c.low)
+        if 4 * 60 <= mins[i] < 9 * 60 + 30:
+            pre_h[date[i]] = max(pre_h.get(date[i], c.high), c.high)
+            pre_l[date[i]] = min(pre_l.get(date[i], c.low), c.low)
+    days = sorted(dh)
+    prev = {d: days[k - 1] for k, d in enumerate(days) if k}
+    h = [c.high for c in candles]
+    l = [c.low for c in candles]
+    cl = [c.close for c in candles]
+    inwin = [9 * 60 + 30 <= m < 11 * 60 for m in mins]
+    out: Dict[int, Tuple[str, float]] = {}
+    done = set()
+    for i in range(NY_LOOKBACK + 1, n):
+        if not inwin[i] or atr_vals[i] is None:
+            continue
+        p = prev.get(bday[i])
+        ups = [x for x in (dh.get(p) if p else None, pre_h.get(date[i])) if x is not None]
+        dns = [x for x in (dl.get(p) if p else None, pre_l.get(date[i])) if x is not None]
+        for levels, side in ((ups, -1), (dns, 1)):
+            if (date[i], side) in done:
+                continue
+            for lv in levels:
+                spiked = (h[i] > lv >= h[i - 1]) if side == -1 else (l[i] < lv <= l[i - 1])
+                if not spiked:
+                    continue
+                ref = min(l[i - NY_LOOKBACK:i]) if side == -1 else max(h[i - NY_LOOKBACK:i])
+                for k in range(i, min(n, i + NY_WAIT)):
+                    if not inwin[k] or date[k] != date[i]:
+                        break
+                    a = atr_vals[k] or 0.0
+                    if (side == -1 and cl[k] < lv and cl[k] < ref) or (side == 1 and cl[k] > lv and cl[k] > ref):
+                        ext = (max(h[i:k + 1]) + 0.1 * a) if side == -1 else (min(l[i:k + 1]) - 0.1 * a)
+                        d = (ext - cl[k]) * -side
+                        if d > 0:
+                            out[k] = ("SELL" if side == -1 else "BUY", d)
+                            done.add((date[i], side))
+                        break
+                if (date[i], side) in done:
+                    break
+    return out
 
 
 # ------------------------------------------------------------------ setups
@@ -225,6 +323,9 @@ def scan(candles: List[Candle], ind: Dict[str, list], digits: int, interval: str
 
     day_state: Dict = {}
     session_on = interval in SESSION_INTERVALS
+    sma_on = interval in ONLY_ON["SMA50_Trend"]
+    avg = sma([c.close for c in candles], SMA_TREND_N) if sma_on else None
+    ny = _ny_sweep(candles, ind["atr"]) if interval in ONLY_ON["NY_Sweep"] else {}
     first = max(start, 1)
     if session_on and first > 0:        # build today's range from the candles before `start`
         day0 = candles[first].time.date() - timedelta(days=1)
@@ -275,4 +376,19 @@ def scan(candles: List[Candle], ind: Dict[str, list], digits: int, interval: str
                                  f"EMA9 crossed {'above' if side == 'BUY' else 'below'} EMA21, price "
                                  f"{'above' if side == 'BUY' else 'below'} EMA200"),
                         strategy_name("MA_Cross", interval)))
+        if sma_on and avg[i] is not None and avg[i - 1] is not None and \
+                candles[i].close > avg[i] and candles[i - 1].close <= avg[i - 1]:
+            out.append((i, _make(candles, i, "BUY", k_atr * a, "sma50_trend", interval, digits, ind,
+                                 f"Daily close back above the {SMA_TREND_N}-day average "
+                                 f"({round(avg[i], digits)}). No stop, no target: exit after a daily close "
+                                 f"at or below the average"),
+                        strategy_name("SMA50_Trend", interval)))
+        if i in ny:
+            side, dist = ny[i]
+            ev = _make(candles, i, side, dist, "ny_sweep", interval, digits, ind,
+                       f"New York open sweep: price ran past a key {'high' if side == 'SELL' else 'low'} "
+                       f"(yesterday or pre-market) and snapped back; stop beyond the spike, target {NY_RR:g}R")
+            sign = 1 if side == "BUY" else -1
+            ev.tp = round(candles[i].close + sign * NY_RR * dist, digits)
+            out.append((i, ev, strategy_name("NY_Sweep", interval)))
     return out

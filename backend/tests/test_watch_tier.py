@@ -74,7 +74,8 @@ class WatchTierTests(unittest.TestCase):
                 mock.patch.object(self.mod.notifier, "enabled", return_value=True), \
                 mock.patch.object(self.mod.notifier, "send") as send:
             self.eng._send_alerts(self.eng._new_alerts, [])
-        self.assertIn("UNPROVEN", send.call_args[0][0])
+        self.assertTrue(send.call_args.kwargs["unproven"])          # the ForgeHub header shows ⚠️ UNPROVEN
+        self.assertEqual(send.call_args.kwargs["kind"], "signal")
 
     def test_proven_signal_not_marked(self):
         from models import Signal

@@ -90,3 +90,33 @@ def hub_today(db: Session = Depends(get_db)):
         "new": len(new),
         "open": db.query(Signal).filter(Signal.status == "PENDING").count(),
     }
+
+
+class LocalForge:
+    """ForgeHub's in-process adapter for SignalForge (used when the listener runs inside SignalForge)."""
+    key, name, icon, can_pause = "signalforge", "SignalForge", "📡", True
+    label = "📡 SignalForge"
+
+    @staticmethod
+    def _with_db(fn):
+        from database import SessionLocal
+        db = SessionLocal()
+        try:
+            return fn(db)
+        finally:
+            db.close()
+
+    def alive(self):
+        return True
+
+    def status(self):
+        return self._with_db(hub_status)
+
+    def pause(self):
+        return hub_pause()["message"]
+
+    def resume(self):
+        return hub_resume()["message"]
+
+    def today(self):
+        return self._with_db(hub_today)

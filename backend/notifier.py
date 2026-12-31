@@ -13,10 +13,11 @@ from html import escape
 from typing import Optional
 
 from config import settings
+from forgehub import layout
 
 log = logging.getLogger("notifier")
 API = "https://api.telegram.org"
-TAG = "📡 <b>SignalForge</b>"   # every message starts with this, so the shared Forge Hub chat stays readable
+TAG = "📡 <b>SignalForge</b>"   # every message starts with the ForgeHub header (forgehub/layout.py)
 
 
 def enabled() -> bool:
@@ -44,14 +45,15 @@ def _call(method: str, payload: Optional[dict] = None, timeout: float = 10) -> d
         raise RuntimeError(f"Telegram network error: {e.reason}")
 
 
-def send(text: str) -> bool:
-    """Send an HTML-formatted message. Never raises: alerts must not break scanning."""
+def send(text: str, kind: str = "activity", unproven: bool = False) -> bool:
+    """Send an HTML message under the ForgeHub header (kind: signal, activity, result, warning, lab).
+    Never raises: alerts must not break scanning."""
     if not enabled():
         return False
     try:
         _call("sendMessage", {
             "chat_id": settings.telegram_chat_id,
-            "text": f"{TAG} · {text}",
+            "text": layout.wrap("signalforge", kind, text, unproven),
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         })

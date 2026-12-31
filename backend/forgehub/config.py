@@ -62,8 +62,7 @@ class Settings:
         return cls(token=s.telegram_bot_token.strip(), chat_id=s.telegram_chat_id.strip(),
                    hub_key=s.forge_hub_key.strip(), utc_offset=s.display_utc_offset_hours,
                    daily_summary_at=s.daily_summary_at.strip(),
-                   urls={"signalforge": "", "scalpforge": s.scalpforge_url.rstrip("/"),
-                         "tradeforge": s.tradeforge_url.rstrip("/"),
+                   urls={"signalforge": "", "tradeforge": s.tradeforge_url.rstrip("/"), "scalpforge": s.scalpforge_url.rstrip("/"),
                          "cryptoforge": s.cryptoforge_url.rstrip("/")})
 
     def problems(self) -> list:

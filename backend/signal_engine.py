@@ -292,8 +292,8 @@ class SignalEngine:
             listed = a.pop("listed_watch", False)
             if watch and not (settings.watch_telegram if listed else settings.watch_all_telegram):
                 continue
-            notifier.send(("⚠ UNPROVEN (watch-only, did not pass the backtest)\n" if watch else "")
-                          + notifier.signal_message(**a))
+            notifier.send(("<i>Watch-only: did not pass the backtest.</i>\n" if watch else "")
+                          + notifier.signal_message(**a), kind="signal", unproven=watch)
         for t in tracked:
             if t.get("watch_only") and not (settings.watch_telegram if t.get("listed_watch", True)
                                             else settings.watch_all_telegram):
@@ -301,14 +301,14 @@ class SignalEngine:
             if t.get("exit_rule"):              # "close it now": an instruction, sent even without results
                 notifier.send(notifier.result_message(
                     t["symbol"], t["timeframe"], t["strategy"], t["side"],
-                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")))
+                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")), kind="activity")
             elif t["result"] == "TP1":            # an instruction to act on, so it is sent even without results
                 notifier.send(notifier.tp1_message(t["symbol"], t["timeframe"], t["strategy"], t["side"],
-                                                   t["entry"], t["exit"], t.get("fraction", 0.5)))
+                                                   t["entry"], t["exit"], t.get("fraction", 0.5)), kind="activity")
             elif settings.telegram_notify_results:
                 notifier.send(notifier.result_message(
                     t["symbol"], t["timeframe"], t["strategy"], t["side"],
-                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")))
+                    t["result"], t["entry"], t["exit"], t["r"], t.get("detail", "")), kind="result")
 
     # ---------------------------------------------------- result tracking
     def track_open(self, db: Session, now: Optional[datetime] = None) -> List[dict]:

@@ -6,25 +6,39 @@ the hub was off are dropped, so an old /pause never fires hours later.
 """
 
 import logging
+import socket
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from html import escape
 
 from . import forges as fg
+from . import layout
 from .config import Settings
 from .telegram import Telegram, TelegramError
 
 log = logging.getLogger("forgehub")
-TAG = "🧭 <b>ForgeHub</b>"
+TAG = layout.header("forgehub", "hub")
+WARN = layout.header("forgehub", "warning")
+SUMMARY = layout.header("forgehub", "result")
 MAX_AGE_SECONDS = 120
+LOCK_PORT = 8799      # held by whichever Forge runs the listener; Telegram allows only one per bot
 
-HELP = (f"{TAG}\n"
+HELP = (f"{TAG}\n<b>How to read the messages</b>\n"
+        "Every message starts with the Forge it came from and what kind it is:\n"
+        "📈 SIGNAL: a setup to consider entering\n"
+        "⚙️ ACTIVITY: a trade opened or closed, an order, a bot started or stopped\n"
+        "📊 RESULT: wins and losses, daily and weekly summaries, goals reached\n"
+        "⚠️ WARNING: kill switch, refused order, limit hit, a Forge offline\n"
+        "🧪 LAB: research, paper trades, new lessons\n"
+        "⚠️ UNPROVEN on a signal means it has not passed a held-out test.\n\n"
+        "📡 SignalForge · 🛠 TradeForge · ⚡ ScalpForge · 🪙 CryptoForge\n\n"
+        "<b>Commands</b>\n"
         "/status: what every Forge is doing\n"
-        "/status scalp: one Forge in detail\n"
-        "/pause scalp | signal | trade | all: stop NEW trades/signals\n"
-        "/resume scalp | signal | trade | all\n"
-        "/today: today's results and R per Forge\n\n"
+        "/status trade: one Forge in detail (signal, trade, scalp, crypto)\n"
+        "/today: today's results and R per Forge\n"
+        "/pause trade | signal | scalp | all: stop NEW trades or signals\n"
+        "/resume trade | signal | scalp | all\n\n"
         "Pause never closes positions, never touches a kill switch or a risk limit, "
         "and everything stays DEMO only.")
 
@@ -33,7 +47,7 @@ COMMANDS = [
     {"command": "today", "description": "Today's results and R"},
     {"command": "pause", "description": "Pause a Forge: /pause scalp | signal | trade | all"},
     {"command": "resume", "description": "Resume a Forge: /resume scalp | signal | trade | all"},
-    {"command": "help", "description": "How the hub works"},
+    {"command": "help", "description": "What the message labels mean, and the commands"},
 ]
 
 
@@ -85,7 +99,7 @@ class Hub:
             return
         text = (msg.get("text") or "").strip()
         if not text.startswith("/"):
-            return self.say(f"{TAG} · Send /help for the commands.")
+            return self.say(f"{TAG}\nSend /help for the commands.")
         reply = self.command(text)
         if reply:
             self.say(reply)
@@ -102,13 +116,13 @@ class Hub:
             return self.cmd_today()
         if cmd in ("/pause", "/resume"):
             return self.cmd_pause(cmd == "/pause", arg)
-        return f"{TAG} · Unknown command. Send /help."
+        return f"{TAG}\nUnknown command. Send /help."
 
     def cmd_status(self, arg: str = "") -> str:
         targets = self._targets(arg) if arg else list(self.forges.values())
         if targets is None:
-            return f"{TAG} · I don't know a Forge called {escape(arg)}. Try scalp, signal, trade or crypto."
-        out = [f"{TAG} · Status"]
+            return f"{TAG}\nI don't know a Forge called {escape(arg)}. Try scalp, signal, trade or crypto."
+        out = [f"{TAG}\n<b>Status</b>"]
         for f in targets:
             try:
                 st = f.status()
@@ -129,11 +143,11 @@ class Hub:
     def cmd_pause(self, pause: bool, arg: str) -> str:
         verb = "pause" if pause else "resume"
         if not arg:
-            return f"{TAG} · Which one? /{verb} scalp, /{verb} signal, /{verb} trade or /{verb} all"
+            return f"{TAG}\nWhich one? /{verb} scalp, /{verb} signal, /{verb} trade or /{verb} all"
         targets = self._targets(arg)
         if targets is None:
-            return f"{TAG} · I don't know a Forge called {escape(arg)}. Try scalp, signal, trade or all."
-        out = [f"{TAG} · {'⏸ Pause' if pause else '▶️ Resume'}"]
+            return f"{TAG}\nI don't know a Forge called {escape(arg)}. Try scalp, signal, trade or all."
+        out = [f"{TAG}\n{'⏸ Pause' if pause else '▶️ Resume'}"]
         for f in targets:
             if fg.resolve(arg) == "all" and not f.can_pause:
                 continue
@@ -149,7 +163,7 @@ class Hub:
     def cmd_today(self) -> str:
         now = self.clock()
         midnight_local = self._local(now.replace(hour=0, minute=0, second=0, microsecond=0)).strftime("%H:%M")
-        out = [f"{TAG} · Today (since 00:00 UTC, {midnight_local} your time)"]
+        out = [f"{SUMMARY}\n<b>Today</b> (since 00:00 UTC, {midnight_local} your time)"]
         total_r, any_r = 0.0, False
         for f in self.forges.values():
             try:
@@ -188,7 +202,8 @@ class Hub:
             self.up[f.key] = alive
             if before is None or before == alive:
                 continue
-            self.say(f"{TAG} · {escape(f.label)} " + ("is back online ✅" if alive else "went offline ⚫"))
+            self.say(f"{TAG}\n<b>{escape(f.label)}</b> is back online ✅" if alive
+                     else f"{WARN}\n<b>{escape(f.label)}</b> went offline ⚫")
 
     def summary_due(self) -> bool:
         if not self.s.daily_summary_at:
@@ -224,18 +239,45 @@ class Hub:
                         self.handle_update(upd)
                     except Exception:  # noqa: BLE001
                         log.exception("Command failed")
-                        self.say(f"{TAG} · ⚠️ That command failed. Check the SignalForge window for details.")
+                        self.say(f"{WARN}\nThat command failed. Check the Forge window that runs ForgeHub.")
                 backoff = 2
             except TelegramError as e:
                 if e.code == 409:
                     log.error("Telegram says another program is reading this bot's messages "
-                              "(only one may poll). Close the old ForgeHub window (start_hub.bat).")
+                              "(only one may poll). Is the old ForgeHub window (start_hub.bat) still open?")
                 elif e.code == 401:
-                    log.error("Telegram rejected the bot token. Check TELEGRAM_BOT_TOKEN in backend/.env")
+                    log.error("Telegram rejected the bot token. Check TELEGRAM_BOT_TOKEN in this Forge's .env")
                 else:
                     log.warning("Telegram: %s", e)
                 self._stop.wait(backoff)
                 backoff = min(backoff * 2, 60)
+
+    @staticmethod
+    def take_lock():
+        """One listener per PC: whoever binds LOCK_PORT listens. The OS frees it when that Forge closes."""
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            sock.bind(("127.0.0.1", LOCK_PORT))
+            sock.listen(1)
+            return sock
+        except OSError:
+            sock.close()
+            return None
+
+    def run_when_free(self, name: str, wait: float = 30):
+        """Wait until no other Forge runs the listener, then run it (so it moves over when that one closes)."""
+        said = False
+        while not self._stop.is_set():
+            self._lock = self.take_lock()
+            if self._lock:
+                log.info("ForgeHub listener runs in %s", name)
+                return self.run()
+            if not said:
+                log.info("ForgeHub listener already runs in another Forge; %s takes over if that one closes", name)
+                said = True
+            self._stop.wait(wait)
 
     def run(self):
         try:
@@ -253,3 +295,6 @@ class Hub:
 
     def stop(self):
         self._stop.set()
+        lock = getattr(self, "_lock", None)
+        if lock:
+            lock.close()

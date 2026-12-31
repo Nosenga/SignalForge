@@ -78,8 +78,10 @@ def _start_forgehub():
     import threading
     from forgehub.config import Settings as HubSettings
     from forgehub.hub import Hub
-    hub = Hub(HubSettings.from_signalforge(settings))
-    threading.Thread(target=hub.run, name="forgehub", daemon=True).start()
+    from forgehub import forges as fg
+    hs = HubSettings.from_signalforge(settings)
+    hub = Hub(hs, forges=fg.build(hs, local=hub_api.LocalForge()))
+    threading.Thread(target=hub.run_when_free, args=("SignalForge",), name="forgehub", daemon=True).start()
     return hub
 
 

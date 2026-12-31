@@ -142,8 +142,8 @@ class WatchTests(unittest.TestCase):
         h.forges["scalpforge"].is_up = False
         h.watch_once()
         self.assertEqual(len(h.tg.sent), 2)
-        self.assertTrue(any("TradeForge is back online" in m for m in h.tg.sent))
-        self.assertTrue(any("ScalpForge went offline" in m for m in h.tg.sent))
+        self.assertTrue(any("TradeForge</b> is back online" in m for m in h.tg.sent))
+        self.assertTrue(any("ScalpForge</b> went offline" in m and "WARNING" in m for m in h.tg.sent))
         h.watch_once()
         self.assertEqual(len(h.tg.sent), 2)
 
@@ -189,7 +189,7 @@ class SignalForgeLinkTests(unittest.TestCase):
         import hub_api
         from pathlib import Path
         with mock.patch.object(hub_api, "STATE_FILE", Path(_testenv.TMP_DIR) / "hub_state_link.json"):
-            f = fg.SignalForge("")
+            f = hub_api.LocalForge()
             self.assertFalse(f.status()["paused"])
             f.pause()
             self.assertTrue(f.status()["paused"])
@@ -199,6 +199,33 @@ class SignalForgeLinkTests(unittest.TestCase):
     def test_listener_off_without_token(self):
         import main
         self.assertIsNone(main._start_forgehub())
+
+
+class LayoutTests(unittest.TestCase):
+    def test_header(self):
+        from forgehub import layout
+        self.assertEqual(layout.header("tradeforge", "signal", unproven=True),
+                         "🛠 <b>TradeForge</b> │ 📈 <b>SIGNAL</b> · ⚠️ <b>UNPROVEN</b>")
+        self.assertIn("ACTIVITY", layout.header("scalpforge", "nonsense"))
+
+    def test_signalforge_signal_is_labelled(self):
+        from unittest import mock
+        import notifier
+        with mock.patch.object(notifier, "enabled", return_value=True), mock.patch.object(notifier, "_call") as call:
+            notifier.send("x", kind="signal", unproven=True)
+        text = call.call_args[0][1]["text"]
+        self.assertTrue(text.startswith("📡 <b>SignalForge</b> │ 📈 <b>SIGNAL</b> · ⚠️ <b>UNPROVEN</b>\n"))
+
+
+class LockTests(unittest.TestCase):
+    def test_only_one_listener(self):
+        a = Hub.take_lock()
+        self.assertIsNotNone(a)
+        self.assertIsNone(Hub.take_lock())
+        a.close()
+        b = Hub.take_lock()
+        self.assertIsNotNone(b)
+        b.close()
 
 
 if __name__ == "__main__":

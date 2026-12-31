@@ -1,7 +1,7 @@
 """How ForgeHub talks to each Forge. Every Forge stays on this PC (127.0.0.1).
 
-- SignalForge: in-process (ForgeHub runs inside it), through hub_api.
-- TradeForge: small /hub routes that need the shared FORGE_HUB_KEY.
+- SignalForge and TradeForge: small /hub routes that need the shared FORGE_HUB_KEY.
+  The Forge that runs the listener passes its own in-process adapter to build(local=...).
 - ScalpForge: its existing local dashboard API (no key, it only listens on 127.0.0.1).
 - CryptoForge: reports its own trades to the bot; here only "is it up?" (pausing it
   would touch its pause logic, which its rules keep behind a written item).
@@ -120,37 +120,8 @@ class KeyedForge(Forge):
         return self._get("today")
 
 
-class SignalForge(Forge):
-    """In-process: calls hub_api directly, so no port or key is involved."""
-    key, name, icon = "signalforge", "SignalForge", "📡"
-
-    def _db(self):
-        from database import SessionLocal
-        return SessionLocal()
-
-    def status(self):
-        import hub_api
-        db = self._db()
-        try:
-            return hub_api.hub_status(db)
-        finally:
-            db.close()
-
-    def pause(self):
-        import hub_api
-        return hub_api.hub_pause()["message"]
-
-    def resume(self):
-        import hub_api
-        return hub_api.hub_resume()["message"]
-
-    def today(self):
-        import hub_api
-        db = self._db()
-        try:
-            return hub_api.hub_today(db)
-        finally:
-            db.close()
+class SignalForge(KeyedForge):
+    key, name, icon, prefix = "signalforge", "SignalForge", "📡", "/api/hub"
 
 
 class TradeForge(KeyedForge):
@@ -240,9 +211,13 @@ ALIASES = {
 }
 
 
-def build(settings) -> dict:
-    classes = (SignalForge, ScalpForge, TradeForge, CryptoForge)
-    return {c.key: c(settings.urls[c.key], settings.hub_key) for c in classes}
+def build(settings, local: Forge = None) -> dict:
+    """All four Forges, in menu order. `local` replaces the HTTP adapter of the Forge ForgeHub runs inside."""
+    classes = (TradeForge, SignalForge, ScalpForge, CryptoForge)
+    out = {c.key: c(settings.urls.get(c.key, ""), settings.hub_key) for c in classes}
+    if local is not None:
+        out[local.key] = local
+    return out
 
 
 def resolve(word: str):

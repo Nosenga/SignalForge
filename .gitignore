@@ -9,3 +9,4 @@ research_data/
 .vscode/
 **/.env.*
 !**/.env.example
+logs/

@@ -8,4 +8,4 @@ if not exist "backend\venv\Scripts\python.exe" (
   exit /b 1
 )
 "backend\venv\Scripts\python.exe" start_signalforge.py
-if errorlevel 1 pause
+pause

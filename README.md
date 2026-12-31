@@ -228,7 +228,7 @@ After the first setup, one command starts SignalForge and opens the dashboard (o
 .\start_signalforge.bat
 ```
 
-It runs from the project folder, not `backend`. Press **Ctrl+C** to stop it.
+It runs from the project folder, not `backend`. Press **Ctrl+C** to stop it. If it stops by itself, the window starts it again, and restarts it a few seconds after its code changes. The reason for a stop is in `logs/signalforge.log`.
 
 > SignalForge uses whichever account is open in MetaTrader 5. The `MT5_LOGIN`, `MT5_PASSWORD` and `MT5_SERVER` settings are optional. If you fill them in, SignalForge switches MT5 to that account, which also affects TradeForge.
 

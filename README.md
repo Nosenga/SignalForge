@@ -222,6 +222,16 @@ notepad .env
 .\venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
 ```
 
+After the first setup, one command starts SignalForge and opens the dashboard (or double-click the file):
+
+```powershell
+.\start_signalforge.bat
+```
+
+It runs from the project folder, not `backend`. Press **Ctrl+C** to stop it.
+
+> SignalForge uses whichever account is open in MetaTrader 5. The `MT5_LOGIN`, `MT5_PASSWORD` and `MT5_SERVER` settings are optional. If you fill them in, SignalForge switches MT5 to that account, which also affects TradeForge.
+
 Open **http://127.0.0.1:8000/** for the dashboard and **http://127.0.0.1:8000/docs** for the interactive API docs.
 
 > SignalForge keeps port 8000 so the rest of the family can run beside it: the TradeForge API uses 8001, ScalpForge 8765 and CryptoForge 5021.

@@ -26,7 +26,7 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BACKEND_DIR = ROOT / "backend"
+NOT_CODE = ("venv", "tests", "reports", "research_data", "ml_state", "logs", "static")  # never restart for these
 API_PORT = 8000  # TradeForge uses 8001 and 5173
 API_URL = SITE_URL = f"http://127.0.0.1:{API_PORT}"
 API_TITLE = "SignalForge (TradeForge)"  # the FastAPI title in main.py
@@ -159,12 +159,12 @@ class Part:
 
 
 def source_files():
-    """The backend's Python files and when each last changed, without tests and packages."""
+    """SignalForge's Python files and when each last changed, without tests and packages."""
     found = {}
-    for folder, folders, files in os.walk(BACKEND_DIR):
-        folders[:] = [f for f in folders if not f.startswith((".", "__")) and f not in ("venv", "tests")]
+    for folder, folders, files in os.walk(ROOT):
+        folders[:] = [f for f in folders if not f.startswith((".", "__")) and f not in NOT_CODE]
         for name in files:
-            if name.endswith(".py") and not name.startswith("test_") and name != "conftest.py":
+            if name.endswith(".py") and not name.startswith("test_") and name not in ("conftest.py", "start_signalforge.py"):
                 path = os.path.join(folder, name)
                 try:
                     found[path] = os.stat(path).st_mtime_ns
@@ -226,12 +226,12 @@ def main():
     set_up_log()
     backend = Part("backend", API_PORT, backend_ready,
                    [sys.executable, "-m", "uvicorn", "main:app", "--port", str(API_PORT),
-                    "--timeout-graceful-shutdown", "5"], BACKEND_DIR)
+                    "--timeout-graceful-shutdown", "5"], ROOT)
     parts = [backend]
     mine = [part for part in parts if not already_running(part)]
     if backend in mine and importlib.util.find_spec("uvicorn") is None:
         sys.exit(f"[{NAME}] This Python has no uvicorn. Run: "
-                 f'"{sys.executable}" -m pip install -r backend\\requirements.txt')
+                 f'"{sys.executable}" -m pip install -r requirements.txt')
 
     try:
         for part in mine:

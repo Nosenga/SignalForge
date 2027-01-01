@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<title>SignalForge · TradeForge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/tradeforge-theme.css">
+<link rel="stylesheet" href="/static/signalforge.css?v=20">
+</head>
+<body>
+<canvas id="backdrop" aria-hidden="true"></canvas>
+<div class="toast-stack" id="toasts" role="status" aria-live="polite"></div>
+
+<nav class="navbar" aria-label="Main navigation">
+  <div class="navbar-inner">
+    <div class="nav-left">
+      <a class="brand" href="#trade" aria-label="SignalForge, trade now"><svg viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect x="2" y="2" width="40" height="40" rx="10" fill="url(#lg1)"/><g fill="#fff"><path d="M20 14h4v18h-4zM21 10h2v4h-2zM21 32h2v4h-2z"/><path opacity=".85" d="M12 20h4v10h-4zM13 17h2v3h-2zM13 30h2v3h-2z"/><path opacity=".7" d="M28 16h4v14h-4zM29 13h2v3h-2zM29 30h2v3h-2z"/></g><circle cx="35" cy="35" r="8.5" fill="#00e676" stroke="#0b0b0c" stroke-width="2.5"/><path d="M35 39.5V31M31.2 34.6 35 30.8l3.8 3.8" fill="none" stroke="#0b0b0c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="brand-words"><span class="brand-name">Signal<span class="gradient-text">Forge</span></span><span class="brand-sub">by TradeForge</span></span></a>
+      <div class="nav-links">
+        <a class="nav-link" href="#trade" data-page="trade"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Trade now<span class="count nav-open"></span></a>
+        <a class="nav-link" href="#market" data-page="market"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3M3 3v16a2 2 0 0 0 2 2h16"/></svg>Market</a>
+        <a class="nav-link" href="#signals" data-page="signals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Signals</a>
+        <a class="nav-link" href="#results" data-page="results"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Results</a>
+        <a class="nav-link nav-challenge" href="#challenge" data-page="challenge" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>Challenge</a>
+        <a class="nav-link" href="#status" data-page="status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Status</a>
+      </div>
+    </div>
+    <div class="nav-right">
+      <button class="icon-btn only-wide bg-btn" type="button" title="Show or hide the moving background" aria-label="Moving background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3M3 3v16a2 2 0 0 0 2 2h16"/></svg></button>
+      <span class="badge badge-yellow" id="liveBadge"><span class="status-dot status-dot-yellow" id="liveDot"></span><span id="liveText">Connecting</span></span>
+      <button class="btn btn-primary btn-nav" type="button" id="scanBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Scan<span class="scan-word"> now</span></span></button>
+      <button class="icon-btn" type="button" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="menu" hidden>
+    <a class="nav-link" href="#trade" data-page="trade"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Trade now<span class="count nav-open"></span></a>
+    <a class="nav-link" href="#market" data-page="market"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3M3 3v16a2 2 0 0 0 2 2h16"/></svg>Market</a>
+    <a class="nav-link" href="#signals" data-page="signals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Signals</a>
+    <a class="nav-link" href="#results" data-page="results"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Results</a>
+    <a class="nav-link nav-challenge" href="#challenge" data-page="challenge" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>Challenge</a>
+    <a class="nav-link" href="#status" data-page="status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Status</a>
+    <div class="mobile-foot"><button class="nav-btn bg-btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3M3 3v16a2 2 0 0 0 2 2h16"/></svg>Background</button></div>
+  </div>
+  <div class="scan-sweep" id="scanSweep" aria-hidden="true"></div>
+</nav>
+
+<main class="container">
+  <div class="page" data-page="trade">
+    <header class="page-head"><h1>Trade <span class="gradient-text">Now</span></h1><p>Open signals to enter by hand in MetaTrader. SignalForge never places a trade.</p></header>
+    <div class="bento-grid">
+      <div class="glass glass-hover bento"><span class="stat-label">Open signals</span><span class="stat-value" id="statOpen">–</span><span class="stat-sub">proven setups only</span></div>
+      <div class="glass glass-hover bento"><span class="stat-label">Live results</span><span class="stat-value" id="statResults">–</span><span class="stat-sub">closed signals, in R</span></div>
+      <div class="glass glass-hover bento"><span class="stat-label">Price reads today</span><span class="stat-value" id="statCalls">–</span><span class="stat-sub" id="callsSub"></span></div>
+      <div class="glass glass-hover bento"><span class="stat-label">Next scan</span><span class="stat-value" id="statNext">–</span><span class="stat-sub" id="nextIn"></span></div>
+    </div>
+    <a class="ch-strip" id="chStrip" href="#challenge" hidden></a>
+    <div id="marketBanner"></div>
+    <div class="cols">
+      <div class="stack">
+      <section class="glass ">
+        <div class="card-head"><h2>Open signals</h2><div class="card-side"><a href="#signals">All signals</a></div></div>
+        <div class="trade-grid" id="tradeNow"></div>
+      </section>
+      <details class="glass" id="watchBox">
+        <summary>Watch-only signals, unproven <span class="text-3" id="watchCount"></span></summary>
+        <p class="note">These setups did not pass testing on these symbols. They are tracked separately to see if they hold up. Demo only, or just watch.</p>
+        <div class="trade-grid" id="tradeWatch"></div>
+      </details>
+      </div>
+      <div class="stack">
+      <section class="glass ">
+        <div class="card-head"><h2>Next candle close</h2></div>
+        <div class="clocks" id="clocks"></div>
+      </section>
+      <section class="glass ">
+        <div class="card-head"><h2>Recently closed</h2><div class="card-side"><a href="#results">Results</a></div></div>
+        <ul class="list" id="recent"></ul>
+      </section>
+      <section class="glass ">
+        <div class="card-head"><h2>News ahead</h2><div class="card-side"><a href="#market">Market</a></div></div>
+        <ul class="news" id="newsSide"></ul>
+      </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" data-page="market">
+    <header class="page-head"><h1>Market <span class="gradient-text">Overview</span></h1><p>Trend on every timeframe, and the live price from your MetaTrader 5 terminal.</p></header>
+    <div class="stack">
+      <section class="glass">
+        <div class="card-head"><h2>Symbols</h2><div class="card-side" id="mktCount"></div></div>
+        <div class="tools">
+          <div class="seg" id="mktTabs" role="group" aria-label="Choose a market group"></div>
+          <div class="controls">
+            <input class="input" id="mktFilter" placeholder="Find symbol" aria-label="Find symbol">
+            <select class="input" id="mktSort" aria-label="Order inside each group"><option value="name">A to Z</option><option value="trend">Strongest trend</option><option value="open">Most open signals</option></select>
+            <label class="check" title="Only symbols where every timeframe points the same way"><input type="checkbox" id="mktAligned"> <span>Aligned only</span></label>
+            <button class="btn btn-ghost btn-sm" type="button" id="mktFold">Fold all</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="detailsBtn">Show indicator details</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table class="table mrow-table"><thead><tr><th>Symbol</th><th>D1</th><th>H4</th><th>H1</th><th>M15</th><th>M5</th><th>Top-down</th><th class="num opt">Last close</th><th class="num">Live</th><th class="opt">Waiting for</th></tr></thead><tbody id="marketRows"><tr><td colspan="10"><div class="skeleton" style="height:60px"></div></td></tr></tbody></table></div>
+        <div class="mgrid" id="cards" hidden></div>
+      </section>
+      <section class="glass ">
+        <div class="card-head"><h2>News this week</h2><div class="card-side">High-impact events for your currencies</div></div>
+        <ul class="news" id="newsList"></ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="page" data-page="signals">
+    <header class="page-head"><h1>All <span class="gradient-text">Signals</span></h1><p>Every signal SignalForge has sent. Click a row for the full breakdown.</p></header>
+      <section class="glass">
+        <div class="tools">
+          <div class="seg" id="sigSummary" role="group" aria-label="Filter by result"></div>
+          <select class="input" id="statusFilter" aria-label="Status">
+            <option value="" selected>All statuses</option><option value="PENDING">Open</option><option value="WIN">Won (hit TP)</option><option value="LOSS">Lost (hit SL)</option>
+            <option value="EXPIRED">Expired</option><option value="HELD">Held back (news)</option><option value="CLOSED">Closed by you</option><option value="RETIRED">Retired (symbol switched off)</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table class="table "><thead><tr><th><span class="sr">Details</span></th><th>Time</th><th>Symbol</th><th>Side</th><th class="num opt">Entry</th><th class="num opt">Stop loss</th><th class="num opt">Take profit</th><th class="opt">Setup</th><th class="opt">Insight</th><th>Status</th></tr></thead><tbody id="signals"></tbody></table></div>
+        <p class="note end">Times are in your computer's time zone. Entry is the close of the signal candle. Enter at market and check the spread.</p>
+      </section>
+  </div>
+
+  <div class="page" data-page="results">
+    <header class="page-head"><h1>Signal <span class="gradient-text">Results</span></h1><p>How each setup is doing. R is the amount risked, so +2R is twice the stop.</p></header>
+      <section class="glass">
+        <div class="seg" role="tablist">
+          <button class="tab active" type="button" data-tab="tabStrategy" role="tab">By setup</button><button class="tab" type="button" data-tab="tabVerdict" role="tab">By insight verdict</button><button class="tab" type="button" data-tab="tabMl" role="tab">By ML score</button><button class="tab" type="button" data-tab="tabBackfill" role="tab">Past signals</button>
+        </div>
+        <div class="tabpane active" id="tabStrategy"><div id="liveStats"><p class="empty">Signals are marked won, lost or expired when price reaches the target or stop. Results show here once the first one closes.</p></div></div>
+        <div class="tabpane" id="tabVerdict"><div id="verdictStats"><p class="empty">Each signal gets an advisory verdict: Supportive, Mixed or Cautious. Once signals close, this shows whether the verdict separates winners from losers.</p></div></div>
+        <div class="tabpane" id="tabMl"><div id="mlStats"><p class="empty">Each signal gets an ML score, the model's estimated chance of winning. It never blocks a signal. On past data it was no better than a coin flip, so this table is where it has to prove itself.</p></div></div>
+        <div class="tabpane" id="tabBackfill">
+          <div class="controls">
+            <select class="input" id="bfDays" aria-label="Period"><option value="7">Past week</option><option value="14">Past 2 weeks</option><option value="21" selected>Past 3 weeks</option><option value="90">Past 3 months (H1/H4)</option></select>
+            <button class="btn btn-ghost" type="button" id="bfBtn">Show past signals</button>
+          </div>
+          <div id="backfill"><p class="empty">Shows what the setups would have signalled on past candles, and whether each would have hit the target or stop first. These were never live trades.</p></div>
+        </div>
+      </section>
+  </div>
+
+  <div class="page" data-page="challenge">
+    <header class="page-head ch-head"><div><h1><span class="gradient-text" id="chName">Challenge</span></h1><p id="chSub">Loading…</p></div><span class="badge" id="chStatus">–</span></header>
+    <div class="stack">
+      <section class="glass">
+        <div class="meters">
+          <div class="meter"><div class="m-top"><span id="chM1Title">Profit target</span><span id="chTargetPct"></span></div><span class="m-big" id="chProfit">–</span><div class="bar goal" id="chGoalWrap"><i id="chGoalBar"></i></div><span class="m-sub" id="chGoalSub"></span></div>
+          <div class="meter"><div class="m-top"><span>Today's loss room</span><span id="chDayPct"></span></div><span class="m-big" id="chDayRoom">–</span><div class="bar risk" id="chDayBarWrap"><i id="chDayBar"></i></div><span class="m-sub" id="chDaySub"></span></div>
+          <div class="meter"><div class="m-top"><span id="chMaxTitle">Max loss room</span><span id="chMaxPct"></span></div><span class="m-big" id="chMaxRoom">–</span><div class="bar risk" id="chMaxBarWrap"><i id="chMaxBar"></i></div><span class="m-sub" id="chMaxSub"></span></div>
+        </div>
+        <div id="chAlert"></div>
+      </section>
+      <section class="glass">
+        <div class="card-head"><h2>Log a closed trade</h2><div class="card-side">Enter what your challenge account shows</div></div>
+        <div class="controls">
+          <input class="input" id="chPnl" type="number" step="0.01" placeholder="P/L in $, e.g. -12.50" aria-label="Profit or loss in dollars">
+          <input class="input" id="chSym" placeholder="Symbol (optional)" aria-label="Symbol">
+          <input class="input" id="chNote" placeholder="Note (optional)" aria-label="Note">
+          <button class="btn btn-primary" type="button" id="chAdd">Log trade</button><span class="controls" id="chQuick"></span>
+        </div>
+        <div class="table-wrap"><table class="table "><thead><tr><th>Closed</th><th>Symbol</th><th class="num">P/L</th><th class="num">Balance after</th><th class="opt">Note</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="chJournal"></tbody></table></div>
+      </section>
+      <section class="glass ">
+        <div class="card-head"><h2>Rules used here</h2></div>
+        <div class="ch-rules" id="chRules"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="page" data-page="status">
+    <header class="page-head"><h1>Engine <span class="gradient-text">Status</span></h1><p id="engineMeta">Loading…</p></header>
+    <div class="stack">
+      <section class="glass"><div class="card-head"><h2>Health</h2></div><div class="health-grid" id="healthGrid"></div></section>
+      <div class="cols even">
+      <section class="glass ">
+        <div class="card-head"><h2>Engine</h2></div>
+        <div class="kv" id="engineKv"></div>
+      </section>
+      <section class="glass ">
+        <div class="card-head"><h2>Alerts</h2><div class="card-side"><span id="tgState"></span></div></div>
+        <p class="note">Check that alerts reach your phone, and that the free AI notes answer.</p><div class="controls"><button class="btn btn-ghost" type="button" id="tgBtn">Send test alert</button><button class="btn btn-ghost" type="button" id="aiBtn">Test AI note</button></div>
+      </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer"><div class="foot">
+  <div class="foot-grid">
+    <div><a class="brand" href="#trade" aria-label="SignalForge, trade now"><svg viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect x="2" y="2" width="40" height="40" rx="10" fill="url(#lg2)"/><g fill="#fff"><path d="M20 14h4v18h-4zM21 10h2v4h-2zM21 32h2v4h-2z"/><path opacity=".85" d="M12 20h4v10h-4zM13 17h2v3h-2zM13 30h2v3h-2z"/><path opacity=".7" d="M28 16h4v14h-4zM29 13h2v3h-2zM29 30h2v3h-2z"/></g><circle cx="35" cy="35" r="8.5" fill="#00e676" stroke="#0b0b0c" stroke-width="2.5"/><path d="M35 39.5V31M31.2 34.6 35 30.8l3.8 3.8" fill="none" stroke="#0b0b0c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="brand-words"><span class="brand-name">Signal<span class="gradient-text">Forge</span></span><span class="brand-sub">by TradeForge</span></span></a><p>Trading signals with entry, stop and targets, for you to enter by hand in MetaTrader. Part of the TradeForge family.</p></div>
+    <div><h4>Platform</h4><ul><li><a href="#trade">Trade now</a></li><li><a href="#market">Market</a></li><li><a href="#signals">Signals</a></li><li><a href="#results">Results</a></li><li class="nav-challenge" hidden><a href="#challenge">Challenge</a></li><li><a href="#status">Status</a></li></ul></div>
+    <div><h4>Status</h4><ul id="footStatus"></ul></div>
+  </div>
+  <div class="risk-box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg><span><b>Risk Warning:</b> <span id="disclaimer">Signals are generated automatically from technical indicators and are NOT guaranteed. Check each trade yourself, use a demo account first, and only risk money you can afford to lose.</span></span></div>
+  <div class="foot-bottom"><span>© <span id="year"></span> SignalForge. All rights reserved.</span><span class="mono">runs on this PC only</span></div>
+</div></footer>
+
+<script src="/static/life.js?v=20"></script>
+<script src="/static/signalforge.js?v=20"></script>
+</body>
+</html>

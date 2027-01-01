@@ -158,34 +158,38 @@ Built so you can get trade ideas without staring at charts all day.
 
 ```
 SignalForge/                   # local folder: signalforge
-├── backend/
-│   ├── main.py                # FastAPI app, endpoints, auto-scan loop
-│   ├── config.py              # Settings from .env
-│   ├── database.py            # SQLAlchemy engine + session
-│   ├── models.py              # Strategy, Signal tables
-│   ├── schemas.py             # Pydantic request/response models
-│   ├── seed.py                # Creates the strategy rows
-│   ├── signal_engine.py       # Fetch → strategy → filter → store, tracking, backfill
-│   ├── notifier.py            # Telegram alerts
-│   ├── indicators.py          # EMA, RSI, ATR (Wilder)
-│   ├── market_data/
-│   │   ├── base.py            # Candle, symbols, intervals, weekend filter
-│   │   ├── twelvedata.py      # Twelve Data provider
-│   │   ├── oanda.py           # OANDA v20 provider
-│   │   ├── rate_limit.py      # Per-minute / per-day credit limiter
-│   │   └── http.py            # Stdlib JSON-over-HTTPS helper
-│   ├── strategies/
-│   │   ├── ema_trend.py       # EMA cross + pullback, HTF trend, outcomes
-│   │   └── smc.py             # Sweep → BOS → FVG retest
-│   ├── static/
-│   │   └── index.html         # Dashboard
-│   ├── tests/
-│   │   └── test_signal_engine.py
-│   ├── research_data/         # CSV history from /api/research/fetch-history
-│   ├── SIGNALS.md             # Strategy rules + backtest notes
-│   ├── requirements.txt
-│   ├── .env.example
-│   └── .gitignore
+├── main.py                # FastAPI app, endpoints, auto-scan loop
+├── config.py              # Settings from .env
+├── database.py            # SQLAlchemy engine + session
+├── models.py              # Strategy, Signal tables
+├── schemas.py             # Pydantic request/response models
+├── seed.py                # Creates the strategy rows
+├── signal_engine.py       # Fetch → strategy → filter → store, tracking, backfill
+├── notifier.py            # Telegram alerts
+├── indicators.py          # EMA, RSI, ATR (Wilder)
+├── market_data/
+│   ├── base.py            # Candle, symbols, intervals, weekend filter
+│   ├── twelvedata.py      # Twelve Data provider
+│   ├── oanda.py           # OANDA v20 provider
+│   ├── rate_limit.py      # Per-minute / per-day credit limiter
+│   └── http.py            # Stdlib JSON-over-HTTPS helper
+├── strategies/
+│   ├── ema_trend.py       # EMA cross + pullback, HTF trend, outcomes
+│   └── smc.py             # Sweep → BOS → FVG retest
+├── static/
+│   ├── index.html         # Dashboard page
+│   ├── signalforge.css    # Its look, on top of tradeforge-theme.css
+│   ├── signalforge.js     # Its behaviour
+│   └── life.js            # Counters, candle clocks, live quotes
+├── tests/
+│   └── test_signal_engine.py
+├── research_data/         # CSV history from /api/research/fetch-history
+├── SIGNALS.md             # Strategy rules + backtest notes
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── start_signalforge.bat      # Starts SignalForge and opens the dashboard
+├── start_signalforge.py       # The launcher behind it
 └── README.md
 ```
 
@@ -203,7 +207,7 @@ SignalForge/                   # local folder: signalforge
 
 ```powershell
 git clone https://github.com/Nosenga/SignalForge.git
-cd SignalForge\backend
+cd SignalForge
 
 # Create the virtual environment
 python -m venv venv
@@ -228,7 +232,7 @@ After the first setup, one command starts SignalForge and opens the dashboard (o
 .\start_signalforge.bat
 ```
 
-It runs from the project folder, not `backend`. Press **Ctrl+C** to stop it. If it stops by itself, the window starts it again, and restarts it a few seconds after its code changes. The reason for a stop is in `logs/signalforge.log`.
+Press **Ctrl+C** to stop it. If it stops by itself, the window starts it again, and restarts it a few seconds after its code changes. The reason for a stop is in `logs/signalforge.log`.
 
 > SignalForge uses whichever account is open in MetaTrader 5. The `MT5_LOGIN`, `MT5_PASSWORD` and `MT5_SERVER` settings are optional. If you fill them in, SignalForge switches MT5 to that account, which also affects TradeForge.
 
@@ -248,7 +252,7 @@ Open **http://127.0.0.1:8000/** for the dashboard and **http://127.0.0.1:8000/do
 
 ## 🔧 Environment Variables
 
-### `backend/.env`
+### `.env`
 
 **Market data**
 ```
@@ -339,7 +343,7 @@ Interactive docs: `http://127.0.0.1:8000/docs`
 
 ## 📈 Trading Strategies
 
-Full rules are in [`backend/SIGNALS.md`](backend/SIGNALS.md). Sells mirror buys.
+Full rules are in [`SIGNALS.md`](SIGNALS.md). Sells mirror buys.
 
 ### 1. EMA Trend (`EMA_Trend_H4`, `_H1`, `_M15`)
 - **Buy:** EMA20 crosses above EMA50, close above EMA200, RSI14 > 50

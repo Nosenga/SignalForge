@@ -1,12 +1,22 @@
 .env
-**/.env
+.env.*
+!.env.example
 venv/
-**/venv/
 __pycache__/
 *.pyc
 *.db
-research_data/
+*.db-journal
 .vscode/
-**/.env.*
-!**/.env.example
 logs/
+
+# Downloaded prices, models and saved state (made again when needed)
+research_data/
+ml_state/
+news_cache.json
+positioning_cache.json
+hub_state.json
+btc_alert_state.json
+
+# Working files of the long studies (the reports themselves are kept)
+reports/adaptive_parts/
+reports/engine_study_parts/
